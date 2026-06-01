@@ -25,7 +25,8 @@ class SearchResult:
     path: list[Coord]
     cost: float
     nodes_expanded: int          # nodos sacados de la frontera (explorados)
-    nodes_generated: int         # nodos generados (sucesores)
+    nodes_generated: int         # inserciones a la frontera que mejoran g
+                                 # (no todos los sucesores: solo los empujados)
     max_frontier: int            # tamaño máximo de la frontera (memoria)
     elapsed_ms: float
     algorithm: str
@@ -156,6 +157,12 @@ def route_pedido(wh: Warehouse, skus: list[str], algorithm=astar,
       - "input":   respeta el orden recibido (línea base "naive" del Nivel 2).
     """
     locations = {s: PRODUCT_LOCATIONS[s] for s in skus if s in PRODUCT_LOCATIONS}
+    # Sin ubicaciones (pedido vacío o todo-inválido): no hay ruta que calcular.
+    # Devolvemos un RouteResult vacío en lugar de una "ruta fantasma" DEPOT->PACKING.
+    if not locations:
+        return RouteResult(order=[], waypoints=[], full_path=[],
+                           total_cost=0.0, legs=[])
+
     pending = list(locations.keys())
     ordered: list[str] = []
 

@@ -98,16 +98,6 @@
       "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
       "typeVersion": 1.1,
       "position": [520, 540]
-    },
-    {
-      "parameters": {},
-      "id": "respond",
-      "name": "Respond to Chat",
-      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
-      "typeVersion": 1.1,
-      "position": [460, 300],
-      "disabled": true,
-      "notes": "El chatTrigger en modo 'public' ya devuelve la respuesta del agente; nodo de referencia."
     }
   ],
   "connections": {

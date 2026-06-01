@@ -40,7 +40,11 @@ NOMBRE_A_SKU = {
 
 
 def resolver_skus(items: list[str]) -> list[str]:
-    """Convierte una lista de nombres o SKUs a SKUs válidos."""
+    """Convierte una lista de nombres o SKUs a SKUs válidos.
+
+    Deduplica preservando el orden de primera aparición: dos entradas que
+    resuelven al mismo SKU (p. ej. "monitor" y "A-1003") cuentan una sola vez.
+    """
     out = []
     for it in items:
         key = it.strip()
@@ -50,7 +54,7 @@ def resolver_skus(items: list[str]) -> list[str]:
             sku = NOMBRE_A_SKU.get(key.lower())
             if sku:
                 out.append(sku)
-    return out
+    return list(dict.fromkeys(out))
 
 
 # ---------------------------------------------------------------------------
@@ -62,6 +66,10 @@ def planificar_ruta_impl(items: list[str]) -> str:
     from warehouse import Warehouse
     wh = Warehouse()
     skus = resolver_skus(items)
+    # Productos del input que no se pudieron resolver a un SKU válido.
+    reconocidos = set(skus)
+    no_reconocidos = [it for it in items
+                      if not _reconocido(it, reconocidos)]
     if not skus:
         return json.dumps({"error": "No se reconocieron productos válidos.",
                            "recibido": items}, ensure_ascii=False)
@@ -77,7 +85,16 @@ def planificar_ruta_impl(items: list[str]) -> str:
         "costo_naive": naive.total_cost,
         "mejora_vs_naive_pct": round(mejora, 1),
         "ubicaciones": {s: PRODUCT_LOCATIONS[s] for s in opt.order},
+        "no_reconocidos": no_reconocidos,
     }, ensure_ascii=False)
+
+
+def _reconocido(item: str, skus_resueltos: set[str]) -> bool:
+    """Indica si un item del input se resolvió a alguno de los SKUs válidos."""
+    key = item.strip()
+    if key.upper() in skus_resueltos:
+        return True
+    return NOMBRE_A_SKU.get(key.lower()) in skus_resueltos
 
 
 def build_agent(model: str = "gpt-4o-mini", temperature: float = 0.0):

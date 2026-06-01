@@ -45,6 +45,7 @@ proyecto/
 │   ├── benchmark.py            # tablas de métricas (A* vs BFS, ruta opt vs naive)
 │   ├── agent.py                # agente LangChain (Nivel 2) + Tools
 │   └── api.py                  # endpoint HTTP del planificador (lo usa N8n)
+├── tests/                      # suite pytest (A*, heurística, rutas, agente)
 ├── notebook/PickBot.ipynb      # notebook entregable (Niveles 2 y 3)
 ├── workflow/pickbot_n8n.json   # flujo N8n importable (Nivel 1)
 ├── assets/                     # figuras generadas (PNG)
@@ -59,6 +60,9 @@ proyecto/
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export OPENAI_API_KEY="sk-..."          # necesario para el LLM y los embeddings
+
+# Pruebas (no requieren clave): 36 tests de A*, heurística, rutas y agente
+pip install pytest && python -m pytest -v
 
 # Nivel 3 (sin clave): algoritmos y métricas
 cd src && python search.py && python benchmark.py && python visualize.py

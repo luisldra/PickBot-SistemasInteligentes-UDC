@@ -1,0 +1,19 @@
+# Núcleo Nivel 3 (búsqueda) y visualización
+matplotlib>=3.6
+
+# Nivel 2 - LangChain (>= 0.2)
+langchain>=0.2
+langchain-openai>=0.1
+langchain-community>=0.2
+langchain-text-splitters>=0.2
+faiss-cpu>=1.7
+python-dotenv>=1.0
+
+# API para integrar el planificador con N8n (Nivel 1)
+fastapi>=0.110
+uvicorn>=0.29
+pydantic>=2.0
+
+# Notebook
+jupyter>=1.0
+ipython>=8.0

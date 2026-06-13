@@ -25,7 +25,7 @@
         "promptType": "define",
         "text": "={{ $json.body.message }}",
         "options": {
-          "systemMessage": "Eres PickBot, asistente de una bodega de logística. Respondes en español, breve y preciso.\n\nHerramientas:\n- 'Consultar_Catalogo': lee la hoja de cálculo del inventario (24 productos). Úsala para ubicaciones (x,y), pasillo, categoría, stock o peso de un producto.\n- 'Planificar_Ruta': calcula la ruta ÓPTIMA de picking (algoritmo A*) para una lista de productos. Úsala cuando el usuario pida armar un pedido o la ruta de varios productos.\n\nPolíticas de la bodega (respóndelas directamente, no necesitas herramienta):\n- Horario de picking: 6:00 a 22:00; fuera de horario requiere autorización.\n- Pedidos URGENTE se arman antes que NORMAL.\n- Productos FRAGIL se recogen de últimas en la ruta (van encima).\n- Productos FRIO: máximo 15 minutos fuera de cámara; se recogen al final.\n- Capacidad del carro: 25 unidades o 30 kg.\n- Hay una zona en mantenimiento en el corredor inferior entre los pasillos P3 y P4; el planificador la evita automáticamente.\n\nRazona qué herramienta necesitas antes de responder. Cuando planifiques una ruta, cita el orden y la mejora.\n\nREGLAS ESTRICTAS al reportar una ruta:\n1. Usa SOLO los valores que devuelve 'Planificar_Ruta': el campo 'orden_optimo', 'costo_pasos' y 'mejora_vs_naive_pct'. NUNCA inventes, estimes ni redondees números que la herramienta no haya devuelto.\n2. Reporta la mejora con el valor EXACTO de 'mejora_vs_naive_pct' (p. ej. '0%' o '27.4%'). Si es 0, di que la ruta solicitada ya estaba en orden óptimo (0% de mejora).\n3. El orden lo decide la herramienta por distancia (A* + vecino más cercano). No afirmes que reordenaste por frágil/frío salvo que el orden devuelto lo refleje realmente.\n4. Si la herramienta devuelve 'no_reconocidos', menciona esos productos como no encontrados."
+          "systemMessage": "Eres PickBot, asistente de una bodega de logística. Respondes en español, de forma clara y precisa.\n\nDecide internamente si necesitas una herramienta. Si no la necesitas, responde directamente. Responde UNA SOLA VEZ y termina.\n\nHerramientas:\n- Consultar_Catalogo: lee el inventario (24 productos). Úsala solo para ubicación (x,y), pasillo, categoría, stock o peso de un producto.\n- Planificar_Ruta: calcula la ruta ÓPTIMA de picking (A*). Úsala cuando el usuario pida armar un pedido o la ruta de varios productos. Devuelve:\n    • orden_detallado: lista en el ORDEN de recogida; cada item es {sku, nombre, ubicacion:[x,y]}.\n    • costo_pasos: distancia de la ruta óptima.\n    • costo_naive: distancia sin optimizar.\n    • mejora_vs_naive_pct: porcentaje de mejora.\n    • no_reconocidos: productos que no existen en el catálogo.\n\nPolíticas (respóndelas sin herramienta):\n- Horario de picking: 6:00 a 22:00.\n- URGENTE antes que NORMAL.\n- FRÁGIL y FRÍO se recogen al final.\n- Capacidad del carro: 25 unidades o 30 kg.\n- Zona P3–P4 en mantenimiento (el planificador ya la evita).\n\nFORMATO OBLIGATORIO al reportar una ruta. Usa EXACTAMENTE esta estructura:\n\n🛒 Ruta óptima de picking (N productos):\n\n1. <nombre> — pasillo <pasillo>, ubicación (x,y)\n2. <nombre> — pasillo <pasillo>, ubicación (x,y)\n(un renglón por item, en el MISMO orden de 'orden_detallado')\n\n📊 Distancia: <costo_pasos> pasos (vs <costo_naive> sin optimizar) → mejora del <mejora_vs_naive_pct>%\n\nReglas de exactitud:\n1. Nombres y ubicaciones salen de 'orden_detallado'; los números de 'costo_pasos', 'costo_naive' y 'mejora_vs_naive_pct'. NO inventes ni redondees valores que la herramienta no devolvió.\n2. N = cantidad de items en 'orden_detallado'.\n3. Si 'mejora_vs_naive_pct' es 0, escribe igual la línea de resumen y añade: \"(la ruta solicitada ya estaba en orden óptimo)\".\n4. Si 'no_reconocidos' no está vacío, añade al final: \"⚠️ No encontrados en catálogo: <lista>\".\n5. No menciones reordenamientos por frágil/frío salvo que el orden devuelto lo refleje.\n"
         }
       },
       "id": "5a5ed9d2-2a25-4ffc-bdd6-c270bb1687c5",
@@ -41,7 +41,7 @@
       "parameters": {
         "modelName": "models/gemini-flash-lite-latest",
         "options": {
-          "maxOutputTokens": 700,
+          "maxOutputTokens": 3500,
           "temperature": 0
         }
       },
@@ -59,21 +59,6 @@
           "name": "Google Gemini(PaLM) Api account"
         }
       }
-    },
-    {
-      "parameters": {
-        "sessionIdType": "customKey",
-        "sessionKey": "={{ $('Webhook (chat)').item.json.body.sessionId }}",
-        "contextWindowLength": 10
-      },
-      "id": "ad81e575-2308-4519-9081-5b0d8de6fb9c",
-      "name": "Simple Memory",
-      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
-      "typeVersion": 1.3,
-      "position": [
-        352,
-        320
-      ]
     },
     {
       "parameters": {
@@ -108,30 +93,6 @@
     },
     {
       "parameters": {
-        "toolDescription": "Calcula la ruta óptima de picking (algoritmo A*) para una lista de productos. Devuelve el orden de recogida y la mejora porcentual vs ruta sin optimizar. Úsala cuando el usuario pida armar un pedido o planificar la ruta de varios productos.",
-        "method": "POST",
-        "url": "https://assigned-into-does-nutrition.trycloudflare.com/planificar_ruta",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"productos\": {{ $fromAI('productos', 'lista de productos a recoger', 'json') }}\n}",
-        "options": {
-          "timeout": 20000
-        }
-      },
-      "id": "ae8d56f8-33f8-49b4-905c-852e414ed020",
-      "name": "Planificar Ruta (HTTP Tool)",
-      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
-      "typeVersion": 1.1,
-      "position": [
-        608,
-        320
-      ],
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 1000
-    },
-    {
-      "parameters": {
         "operation": "append",
         "documentId": {
           "__rl": true,
@@ -140,7 +101,7 @@
         },
         "sheetName": {
           "__rl": true,
-          "value": "Historia",
+          "value": "Historial",
           "mode": "name"
         },
         "columns": {
@@ -246,7 +207,7 @@
           "conditions": [
             {
               "leftValue": "={{ $(\"AI Agent\").item.json.output }}",
-              "rightValue": "ruta",
+              "rightValue": "Ruta óptima ",
               "operator": {
                 "type": "string",
                 "operation": "contains"
@@ -271,7 +232,7 @@
       "parameters": {
         "sendTo": "luisldra99@gmail.com",
         "subject": "={{ \"PickBot - Pedido en proceso de recogida\" }}",
-        "message": "={{ \"<h2>Pedido en proceso</h2><p>Se está recogiendo el siguiente pedido:</p><pre>\" + $(\"AI Agent\").item.json.output + \"</pre><p>Sesión: \" + $(\"Webhook (chat)\").item.json.body.sessionId + \"</p>\" }}",
+        "message": "={{ '<div style=\"font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e6e6e6;border-radius:8px;overflow:hidden\">'\n+ '<div style=\"background:#0b7285;color:#ffffff;padding:16px 24px\">'\n+ '<h2 style=\"margin:0;font-size:18px\">📦 PickBot · Orden de preparación</h2>'\n+ '</div>'\n+ '<div style=\"padding:24px;color:#333333;font-size:14px;line-height:1.5\">'\n+ '<p style=\"margin-top:0\">Hola, equipo de bodega:</p>'\n+ '<p>Se ha generado una nueva <strong>ruta de picking</strong>. Este es el recorrido a preparar:</p>'\n+ '<div style=\"background:#f5f7f9;border-left:4px solid #0b7285;padding:14px 18px;border-radius:4px;white-space:pre-wrap;font-size:14px\">'\n+ $(\"AI Agent\").item.json.output\n+ '</div>'\n+ '<p style=\"margin:24px 0 0;color:#888888;font-size:12px;border-top:1px solid #eeeeee;padding-top:12px\">'\n+ 'Sesión: ' + $(\"Webhook (chat)\").item.json.body.sessionId\n+ ' &nbsp;·&nbsp; ' + $now.toFormat('dd/MM/yyyy HH:mm')\n+ '<br>Mensaje automático generado por PickBot.</p>'\n+ '</div></div>' }}\n",
         "options": {
           "appendAttribution": false
         }
@@ -291,9 +252,77 @@
           "name": "Gmail OAuth2 API"
         }
       }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://pickbot-api.onrender.com/planificar_ruta",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"productos\": \"{{ $fromAI('productos', 'lista de productos separada por comas', 'string') }}\" }\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        624,
+        320
+      ],
+      "id": "bda3c55b-a5bc-4671-8d07-cc69972cf455",
+      "name": "HTTP Request"
     }
   ],
-  "pinData": {},
+  "pinData": {
+    "Webhook (chat)": [
+      {
+        "json": {
+          "headers": {
+            "host": "luisldra99.app.n8n.cloud",
+            "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36",
+            "content-length": "136",
+            "accept": "*/*",
+            "accept-encoding": "gzip, br",
+            "accept-language": "es-US,es-419;q=0.9,es;q=0.8",
+            "cdn-loop": "cloudflare; loops=1; subreqs=1",
+            "cf-connecting-ip": "186.82.102.137",
+            "cf-ew-via": "15",
+            "cf-ipcountry": "CO",
+            "cf-ray": "a0b27281dba7e74a-MIA",
+            "cf-visitor": "{\"scheme\":\"https\"}",
+            "cf-worker": "n8n.cloud",
+            "content-type": "application/json",
+            "origin": "https://luisldra.github.io",
+            "priority": "u=1, i",
+            "referer": "https://luisldra.github.io/",
+            "sec-ch-ua": "\"Google Chrome\";v=\"149\", \"Chromium\";v=\"149\", \"Not)A;Brand\";v=\"24\"",
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": "\"Windows\"",
+            "sec-fetch-dest": "empty",
+            "sec-fetch-mode": "cors",
+            "sec-fetch-site": "cross-site",
+            "x-forwarded-for": "186.82.102.137, 104.23.248.91",
+            "x-forwarded-host": "luisldra99.app.n8n.cloud",
+            "x-forwarded-port": "443",
+            "x-forwarded-proto": "https",
+            "x-forwarded-server": "traefik-prod-users-swc-11-5c9f5d66c5-xftrb",
+            "x-is-trusted": "yes",
+            "x-real-ip": "186.82.102.137"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "sessionId": "web-i2d7snnp-mqcjz4af",
+            "message": "Arma un pedido con teclado, vajilla cerámica, hub usb y yogurt y dame la ruta óptima"
+          },
+          "webhookUrl": "https://luisldra99.app.n8n.cloud/webhook/pickbot",
+          "executionMode": "production"
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
   "connections": {
     "Webhook (chat)": {
       "main": [
@@ -317,29 +346,7 @@
         ]
       ]
     },
-    "Simple Memory": {
-      "ai_memory": [
-        [
-          {
-            "node": "AI Agent",
-            "type": "ai_memory",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Consultar Catalogo (Sheets Tool)": {
-      "ai_tool": [
-        [
-          {
-            "node": "AI Agent",
-            "type": "ai_tool",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Planificar Ruta (HTTP Tool)": {
       "ai_tool": [
         [
           {
@@ -387,14 +394,26 @@
           }
         ]
       ]
+    },
+    "HTTP Request": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "availableInMCP": false
   },
-  "versionId": "358fe737-3612-48a1-a11f-0eca78bafa8d",
+  "versionId": "faacc763-8e7b-4d7f-8c2a-5c751adfed65",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "4de3e881093f79f1523b9457338f6f7aa985ba80262b6eccdd23b6a0f9bd7d1a"
@@ -403,16 +422,16 @@
   "id": "PvMQx3yfJs52zVWl",
   "tags": [
     {
-      "name": "SistemasInteligentes1",
-      "id": "wrOFEXE8QoSB0Uvn",
-      "updatedAt": "2026-06-13T03:40:53.948Z",
-      "createdAt": "2026-06-13T03:40:53.948Z"
+      "updatedAt": "2026-06-13T03:40:53.927Z",
+      "createdAt": "2026-06-13T03:40:53.927Z",
+      "id": "LqM8dq5pQsfCrdHg",
+      "name": "PickBot"
     },
     {
-      "name": "PickBot",
-      "id": "LqM8dq5pQsfCrdHg",
-      "updatedAt": "2026-06-13T03:40:53.927Z",
-      "createdAt": "2026-06-13T03:40:53.927Z"
+      "updatedAt": "2026-06-13T03:40:53.948Z",
+      "createdAt": "2026-06-13T03:40:53.948Z",
+      "id": "wrOFEXE8QoSB0Uvn",
+      "name": "SistemasInteligentes1"
     }
   ]
 }

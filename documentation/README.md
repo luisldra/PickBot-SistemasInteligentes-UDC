@@ -42,6 +42,15 @@ por integrante y un banco de **preguntas probables del docente con respuestas cl
 **Cuándo usarlo:** al **grabar los videos**, al **repartir y ensayar la sustentación**, y
 como **verificación final** antes de entregar (la checklist de la sección D).
 
+### [`DECLARACION_USO_IA.md`](DECLARACION_USO_IA.md) — Declaración de uso de IA
+Declara de forma transparente **cómo se usó la IA generativa**: para redactar la documentación
+y concretar decisiones, mientras que el **código y los flujos los desarrolló el equipo**,
+apoyándose en la IA solo para resolver dudas y depurar errores. Cumple los principios de
+integridad académica de la asignatura.
+
+**Cuándo usarlo:** inclúyelo en la **entrega** y tenlo a mano en la **sustentación** por si
+preguntan sobre el uso de IA.
+
 ---
 
 ## Orden sugerido de uso

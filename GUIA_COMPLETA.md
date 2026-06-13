@@ -149,10 +149,8 @@ conversación, puede pedir la ruta, **registra cada interacción en una hoja de 
   es una ruta de picking y, en ese caso, envía un correo al operario con el recorrido. En
   consultas normales (catálogo, horarios) no se manda nada. Así el operario recibe la orden de
   preparación sin tener que estar mirando el chat.
-- **Memoria de ventana** (en vez de una base de datos): recuerda los últimos turnos por sesión,
-  suficiente para la conversación, sin montar Postgres.
-- **Una herramienta HTTP** que llama a nuestra calculadora de rutas (Nivel 3): así el flujo
-  visual también planifica recorridos.
+- **Una herramienta HTTP** que llama a nuestra calculadora de rutas (Nivel 3, API en Render):
+  así el flujo visual también planifica recorridos.
 - **Webhook + página web:** usamos un webhook (no el chat por defecto de N8n) para tener una
   **interfaz propia** que controlamos nosotros.
 

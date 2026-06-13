@@ -117,9 +117,10 @@ Un pedido con varias paradas es un problema de **ruta (TSP)**, no un único cami
 
 ## 4. Nivel 1 — Flujo N8n (`workflow/pickbot_n8n.json`)
 
-El flujo usa **Google Gemini** como LLM y un patrón webhook → AI Agent (memoria de ventana) →
+El flujo usa **Google Gemini** como LLM y un patrón webhook → AI Agent →
 **Respond to Webhook**, con dos herramientas: **Google Sheets** para el catálogo y una
-**herramienta HTTP** que llama a `api.py` (integra A\* en el flujo visual). Cada interacción se
+**herramienta HTTP** que llama a `api.py` (desplegada en Render) para integrar A\* en el flujo
+visual. Cada interacción se
 registra en una hoja `Historial`, y una **página web estática** (`docs/`) consume el webhook.
 Tras el historial el flujo se **bifurca**: además de responder a la web, un filtro
 (*Check Route Planned*) deja pasar solo las respuestas que son una ruta de picking y dispara

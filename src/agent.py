@@ -29,7 +29,7 @@ import unicodedata
 from datetime import datetime
 
 from search import route_pedido, astar
-from warehouse import PRODUCT_LOCATIONS
+from warehouse import PRODUCT_LOCATIONS, PASILLO_POR_X
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 CATALOGO = os.path.join(DATA_DIR, "catalogo_bodega.md")
@@ -222,6 +222,7 @@ def planificar_ruta_impl(items: list[str]) -> str:
         "orden_optimo": opt.order,
         "orden_detallado": [
             {"sku": s, "nombre": SKU_A_NOMBRE.get(s, s),
+             "pasillo": PASILLO_POR_X.get(PRODUCT_LOCATIONS[s][0], "?"),
              "ubicacion": list(PRODUCT_LOCATIONS[s])}
             for s in opt.order
         ],

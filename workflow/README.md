@@ -21,8 +21,8 @@ Archivos:
 
 1. La **página web** (o cualquier cliente) hace un `POST` al **webhook** con
    `{ "sessionId": "...", "message": "..." }`.
-2. El **AI Agent** (cerebro del flujo) recibe el mensaje, mantiene el contexto con memoria de
-   ventana por sesión y, usando **Google Gemini**, decide qué herramienta usar:
+2. El **AI Agent** (cerebro del flujo) recibe el mensaje y, usando **Google Gemini**, decide
+   qué herramienta usar:
    - **Consultar_Catalogo** → lee la hoja `Catalogo` de Google Sheets para responder dónde
      está un producto, su pasillo, categoría, stock o peso.
    - **Planificar_Ruta** → llama por HTTP al planificador **A\*** del Nivel 3 cuando el
@@ -87,11 +87,10 @@ respuesta, y para poder mostrar una interfaz propia.
 | Nodo | Tipo (N8n) | Rol |
 |---|---|---|
 | **Webhook (chat)** | `webhook` | Recibe `POST {sessionId, message}` y arranca el flujo |
-| **AI Agent** | `agent` | Orquesta LLM, memoria y herramientas |
+| **AI Agent** | `agent` | Orquesta LLM y herramientas |
 | **Google Gemini Chat Model** | `lmChatGoogleGemini` | Modelo de lenguaje (Gemini, `temp 0`) |
-| **Simple Memory** | `memoryBufferWindow` | Memoria de ventana por `sessionId` (10 turnos) |
 | **Consultar Catalogo (Sheets Tool)** | `googleSheetsTool` | Lee la hoja `Catalogo` como herramienta |
-| **Planificar Ruta (HTTP Tool)** | `toolHttpRequest` | Llama al A\* del Nivel 3 por HTTP |
+| **HTTP Request** | `httpRequestTool` | `POST` al A\* del Nivel 3 (API en Render) |
 | **Registrar Historial (Sheets)** | `googleSheets` (append) | Agrega una fila a la hoja `Historial` |
 | **Respond to Webhook** | `respondToWebhook` | Devuelve `{respuesta}` a la web |
 | **Check Route Planned** | `filter` | Deja pasar solo si la respuesta es una ruta de picking |
@@ -103,15 +102,13 @@ respuesta, y para poder mostrar una interfaz propia.
 Webhook (chat) ──main──▶ AI Agent ──main──▶ Registrar Historial ──┬──main──▶ Respond to Webhook
                                                                   └──main──▶ Check Route Planned ──main──▶ Send Pickup Notification
 Google Gemini Chat Model ──ai_languageModel──▶ AI Agent
-Simple Memory            ──ai_memory─────────▶ AI Agent
 Consultar Catalogo       ──ai_tool───────────▶ AI Agent
-Planificar Ruta (HTTP)   ──ai_tool───────────▶ AI Agent
+HTTP Request             ──ai_tool───────────▶ AI Agent
 ```
 
-El AI Agent recibe el mensaje por `main`, se nutre del modelo, la memoria y **dos
-herramientas** (`ai_tool`). Su salida pasa al historial y de ahí se **bifurca**: una rama
-responde a la web y la otra, **solo si se planificó una ruta**, dispara el correo de
-notificación.
+El AI Agent recibe el mensaje por `main`, se nutre del modelo y **dos herramientas**
+(`ai_tool`). Su salida pasa al historial y de ahí se **bifurca**: una rama responde a la web
+y la otra, **solo si se planificó una ruta**, dispara el correo de notificación.
 
 #### Filtro "Check Route Planned"
 Detecta que hubo ruta comprobando si la salida del agente **contiene la palabra `"ruta"`**
@@ -157,36 +154,31 @@ Tras configurarlo, **activa** el workflow. La URL del webhook aparece en el nodo
 
 ## 5. Integración con el Nivel 3 (planificador A\*)
 
-La herramienta **Planificar Ruta (HTTP Tool)** hace un `POST` a
-`http://localhost:8000/planificar_ruta` con `{"productos": [...]}`. Ese endpoint lo expone
-[`src/api.py`](../src/api.py) (el A\* vive en [`src/search.py`](../src/search.py) y el espacio
-de estados en [`src/warehouse.py`](../src/warehouse.py)).
+La herramienta **HTTP Request** hace un `POST` a
+`https://pickbot-api.onrender.com/planificar_ruta` con `{"productos": "..."}`. Ese endpoint lo
+expone [`src/api.py`](../src/api.py) (el A\* vive en [`src/search.py`](../src/search.py) y el
+espacio de estados en [`src/warehouse.py`](../src/warehouse.py)), desplegado en **Render** con
+el [`render.yaml`](../render.yaml) de la raíz.
 
-Levanta el servidor antes de probar la ruta:
+> **Por qué una URL pública fija:** este proyecto usa una instancia de n8n en la nube
+> (`https://luisldra99.app.n8n.cloud`), que **NO puede ver tu `localhost`**. Por eso la API
+> está desplegada en **Render** (URL fija `https://pickbot-api.onrender.com`) y el nodo
+> *HTTP Request* apunta ahí. Las consultas de catálogo y el historial (Google Sheets) no
+> dependen de la API; solo la ruta A\* la necesita.
+>
+> **Plan free de Render:** el servicio **duerme tras ~15 min** sin tráfico y el arranque en
+> frío tarda ~50 s, por encima del timeout del nodo. Antes de una demo, haz un `GET` a
+> `https://pickbot-api.onrender.com/` para despertarlo, o sube el *timeout* del nodo a 60000 ms.
+
+**Para desarrollo local** (sin Render) puedes levantar la API en tu máquina y apuntar el nodo a
+un túnel público (n8n cloud no alcanza `localhost`):
 
 ```bash
 cd src
 uvicorn api:app --port 8000
+# en otra terminal:
+cloudflared tunnel --url http://localhost:8000   # o: ngrok http 8000
 ```
-
-> **⚠️ Importante con n8n cloud:** este proyecto usa una instancia en la nube
-> (`https://luisldra99.app.n8n.cloud`), que **NO puede ver tu `localhost`**. Para que la
-> herramienta `Planificar_Ruta` funcione tienes que **exponer la API local con un túnel
-> público** y poner esa URL en el nodo. Lo más rápido:
->
-> ```bash
-> # en otra terminal, con la API ya corriendo en :8000
-> ngrok http 8000        # o: cloudflared tunnel --url http://localhost:8000
-> ```
->
-> Copia la URL pública que te da (p. ej. `https://xxxx.ngrok-free.app`) y cambia el campo
-> *URL* del nodo **Planificar Ruta (HTTP Tool)** a
-> `https://xxxx.ngrok-free.app/planificar_ruta`.
->
-> Alternativas: desplegar `api.py` en un host público (Render, Railway, Fly.io) y usar esa
-> URL fija, o autoalojar n8n en tu máquina para que sí alcance `localhost`. Las consultas de
-> catálogo y el historial (Google Sheets) **sí** funcionan sin túnel; solo la ruta A\* lo
-> necesita.
 
 ---
 
@@ -212,5 +204,5 @@ Debe devolver `{"respuesta": "..."}` **y** agregar una fila en la hoja `Historia
 - **Exporta tu propio JSON** una vez montado y probado (N8n → ⋮ → **Download**) y deja ese
   archivo aquí. El JSON incluido es la plantilla de referencia.
 - **Graba el video** del Nivel 1 (3–8 min, narrado): recorre los nodos, muestra una consulta
-  de catálogo, una que use la memoria, una que dispare la ruta A\*, y enseña cómo se llena la
+  de catálogo, una de políticas y una que dispare la ruta A\*, y enseña cómo se llena la
   hoja `Historial`. Guion en [`documentation/guiones.md`](../documentation/guiones.md).

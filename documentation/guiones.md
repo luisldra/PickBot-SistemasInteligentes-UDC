@@ -4,11 +4,12 @@
 1. **(0:00) Intro:** "Somos <grupo>, este es PickBot, asistente de bodega. Nivel 1 en N8n con
    Google Gemini y Google Sheets, con una web propia."
 2. **(0:30) Mostrar el flujo:** recorrer los nodos (Webhook → AI Agent → Google Gemini +
-   Simple Memory + Consultar_Catalogo (Sheets) + Planificar_Ruta (HTTP) → Registrar Historial
+   Consultar_Catalogo (Sheets) + HTTP Request (A\*) → Registrar Historial
    (Sheets) → Respond to Webhook). Enseñar la hoja `Catalogo`.
 3. **(2:00) Demo desde la web:** abrir `docs/`, preguntar "¿Dónde está el monitor 24'' y qué
    horario hay?" → respuesta consultando el catálogo en Sheets.
-4. **(3:30) Ejecución 2 (memoria):** "¿y la copa de vidrio?" → demuestra contexto por sesión.
+4. **(3:30) Ejecución 2 (políticas):** "¿qué pasa con los productos frágiles y el horario?"
+   → el agente responde desde el *system message*, sin herramienta.
 5. **(4:30) Ejecución 3 (ruta):** "arma un pedido con monitor, leche y copa, dame la ruta"
    → la herramienta HTTP llama a A\* y devuelve el orden óptimo y la mejora.
 6. **(5:30) Historial:** abrir la hoja `Historial` y mostrar las filas que se fueron
@@ -29,7 +30,7 @@
 ## C. Sustentación en vivo (10 + 5 + 5 min) — reparto por integrante
 > La nota individual depende de que cada uno explique SU componente.
 
-- **Integrante A — N8n (Nivel 1):** webhook, AI Agent (Gemini), memoria, catálogo en Sheets,
+- **Integrante A — N8n (Nivel 1):** webhook, AI Agent (Gemini), catálogo en Sheets,
   historial, notificación por Gmail al planificar ruta, y la web; demo del flujo.
 - **Integrante B — LangChain (Nivel 2):** Gemini, system prompt, Tools, `create_agent`, RAG/FAISS, historial + notificación.
 - **Integrante C — A\* (Nivel 3):** espacio de estados, heurística Manhattan (por qué es

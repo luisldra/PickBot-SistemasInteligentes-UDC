@@ -21,8 +21,8 @@ docs/                ← se publica en GitHub Pages (Pages → main /docs)
    ```json
    { "sessionId": "web-xxxx", "message": "texto del usuario" }
    ```
-   - El `sessionId` se genera una vez por navegador y se guarda en `localStorage`, para que la
-     **memoria** de n8n agrupe la conversación.
+   - El `sessionId` se genera una vez por navegador y se guarda en `localStorage`; n8n lo
+     registra en la columna `sesion` de la hoja `Historial` para identificar cada conversación.
 3. n8n responde con `{ "respuesta": "..." }` y la página la pinta como burbuja del bot.
 
 La URL del webhook se configura con el botón **⚙️** (se guarda en `localStorage`). Por defecto

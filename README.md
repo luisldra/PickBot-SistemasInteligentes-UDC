@@ -10,7 +10,7 @@ El proyecto se desarrolla en tres niveles acumulativos sobre el **mismo caso de 
 
 | Nivel | Tecnología | Qué hace | Carpeta |
 |---|---|---|---|
-| **1** | N8n + Gemini | Agente visual (webhook → AI Agent → memoria + catálogo en Google Sheets) con **log de historial** y **aviso por Gmail** al planificar ruta; lo consume una **web estática** | [`workflow/`](workflow/), [`docs/`](docs/) |
+| **1** | N8n + Gemini | Agente visual (webhook → AI Agent → catálogo en Google Sheets) con **log de historial** y **aviso por Gmail** al planificar ruta; lo consume una **web estática** | [`workflow/`](workflow/), [`docs/`](docs/) |
 | **2** | LangChain | Mismo agente en Python con Tools, RAG (FAISS) y razonamiento ReAct | [`src/agent.py`](src/agent.py), [`notebook/`](notebook/) |
 | **3** | Búsqueda A\* | Planificador de ruta integrado como Tool del agente | [`src/search.py`](src/search.py) |
 
@@ -22,9 +22,9 @@ Usuario (chat)
      ▼
 ┌──────────────┐  catálogo ┌────────────────────┐
 │  AI Agent    │◄─────────►│ N1: Google Sheets  │  catálogo + historial
-│ (N8n+Gemini /│  memoria  │ N2: FAISS (RAG)    │  (N2: catalogo_bodega.md)
-│  LangChain)  │◄─────────►│ buffer / código    │
-└──────┬───────┘           └────────────────────┘
+│ (N8n+Gemini /│           │ N2: FAISS (RAG)    │  (N2: catalogo_bodega.md)
+│  LangChain)  │  mem. N2  │ N2: memoria código │  (solo Nivel 2; N1 stateless)
+└──────┬───────┘◄─────────►└────────────────────┘
        │ Tool: planificar_ruta
        ▼
 ┌──────────────────────────┐
@@ -81,7 +81,8 @@ uvicorn api:app --port 8000
 Importa `workflow/pickbot_n8n.json` en tu instancia de N8n y configura las credenciales de
 **Google Gemini** y **Google Sheets** (con el ID de tu hoja; siembra la pestaña `Catalogo`
 con `workflow/catalogo_seed.csv` y crea la pestaña `Historial`). La herramienta HTTP del
-agente apunta a `http://localhost:8000/planificar_ruta`.
+agente apunta a la API del planificador desplegada en **Render**:
+`https://pickbot-api.onrender.com/planificar_ruta` (config en [`render.yaml`](render.yaml)).
 
 ```bash
 # Página web estática (Nivel 1): consume el webhook de n8n
@@ -90,6 +91,17 @@ cd docs && python -m http.server 5500   # abre http://localhost:5500
 
 Detalles del flujo en [`workflow/README.md`](workflow/README.md) y de la web en
 [`docs/README.md`](docs/README.md).
+
+## Despliegue (entornos en vivo)
+
+| Componente | Plataforma | URL |
+|---|---|---|
+| **Web estática** (Nivel 1) | GitHub Pages (`main` /docs) | `https://luisldra.github.io/PickBot-SistemasInteligentes-UDC/` |
+| **API del planificador A\*** | Render ([`render.yaml`](render.yaml)) | `https://pickbot-api.onrender.com` |
+| **Flujo n8n** | n8n cloud | `https://luisldra99.app.n8n.cloud/webhook/pickbot` |
+
+> La API en Render usa el plan free: **duerme tras ~15 min** sin tráfico (arranque en frío
+> ~50 s). Despiértala con `GET https://pickbot-api.onrender.com/` antes de una demo.
 
 ## Resultados (Nivel 3)
 
@@ -106,7 +118,7 @@ Las cifras exactas y las gráficas se generan con `python benchmark.py` y `pytho
 | LLM | Google Gemini | Google Gemini (vía LangChain) |
 | Velocidad de prototipado | Muy alta | Media |
 | Control fino del flujo | Limitado a nodos | Total (LCEL, callbacks) |
-| Memoria | Buffer de ventana (por sesión) | Historial en código |
+| Memoria | Sin memoria (sesión stateless) | Historial de chat en código |
 | Catálogo | Google Sheets (lookup estructurado) | FAISS + retriever (RAG semántico) |
 | Historial / inventario | Hoja de Google Sheets (append) | — |
 | Notificaciones | Correo Gmail al planificar ruta | — |

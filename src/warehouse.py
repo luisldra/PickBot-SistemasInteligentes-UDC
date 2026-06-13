@@ -58,6 +58,9 @@ PRODUCT_LOCATIONS = {
     "F-6001": (16, 9), "F-6002": (16, 7), "F-6003": (16, 5), "F-6004": (16, 3),
 }
 
+# Pasillo (columna de picking) según la coordenada x. Ver el layout de arriba.
+PASILLO_POR_X = {1: "P1", 4: "P2", 7: "P3", 10: "P4", 13: "P5", 16: "P6"}
+
 Coord = tuple[int, int]
 
 

@@ -37,16 +37,16 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 - **Objetivo general:** construir un asistente que responda consultas y optimice rutas.
 - **Objetivos específicos:** (1) flujo RAG en N8n; (2) reimplementación en LangChain con
   Tools; (3) integrar A\* y medir su mejora.
-- **Arquitectura general:** Usuario → AI Agent (RAG + memoria) → Tool `planificar_ruta` (A\*).
+- **Arquitectura general:** Usuario → AI Agent (RAG + Tools) → Tool `planificar_ruta` (A\*).
   *(Insertar diagrama del README.)*
 
 ---
 
 ## Diapositiva 4 — N8n: Descripción del Pipeline  *(Nivel 1 ≤ 3.5)*
 - **1) Trigger:** `Webhook` (POST `{sessionId, message}`), consumido por la página web.
-- **2) Procesamiento:** `AI Agent` con `Google Gemini Chat Model` (gemini-flash-lite, temp=0),
-  `Simple Memory` (ventana por sesión) y dos herramientas: `Consultar_Catalogo`
-  (Google Sheets, lookup del inventario) y `Planificar_Ruta` (HTTP → A\*).
+- **2) Procesamiento:** `AI Agent` con `Google Gemini Chat Model` (gemini-flash-lite, temp=0)
+  y dos herramientas: `Consultar_Catalogo` (Google Sheets, lookup del inventario) y
+  `HTTP Request` (POST → A\* en Render).
 - **3) Registro:** nodo `Google Sheets` (append) escribe cada interacción en la hoja
   `Historial`.
 - **4) Salida:** `Respond to Webhook` devuelve `{respuesta}` a la web.
@@ -64,8 +64,8 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 2. **Importar el workflow** y conectar credenciales de **Gemini**, **Google Sheets** (ID) y
    **Gmail**.
 3. **Configurar el `Webhook`** y conectar el `AI Agent`.
-4. **Nodos de procesamiento:** enlazar `Google Gemini Chat Model`, `Simple Memory`,
-   `Consultar_Catalogo` (Sheets) y `Planificar_Ruta` (HTTP).
+4. **Nodos de procesamiento:** enlazar `Google Gemini Chat Model`,
+   `Consultar_Catalogo` (Sheets) y `HTTP Request` (POST → A\*).
 5. **Registro y salida:** `Google Sheets` (append a `Historial`) → `Respond to Webhook`.
 6. **Notificación:** `Check Route Planned` (filtro) → `Send Pickup Notification` (Gmail), solo
    cuando hay ruta.

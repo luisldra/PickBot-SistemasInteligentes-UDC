@@ -1,0 +1,16 @@
+# Blueprint de Render para desplegar la API del planificador A* (Nivel 3).
+# Da una URL pública FIJA que reemplaza al túnel (ngrok/cloudflared).
+# En n8n, el nodo "Planificar Ruta (HTTP Tool)" apuntará a:
+#   https://<nombre>.onrender.com/planificar_ruta
+services:
+  - type: web
+    name: pickbot-api
+    runtime: python
+    plan: free
+    rootDir: src
+    buildCommand: pip install -r requirements-api.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"

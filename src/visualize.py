@@ -20,6 +20,11 @@ def _draw_grid(ax, wh: Warehouse):
     for (x, y) in wh.shelves:
         ax.add_patch(plt.Rectangle((x - 0.5, y - 0.5), 1, 1,
                                    color="#5b6b7a", zorder=1))
+    # Zonas bloqueadas (restricción operativa) en rojo rayado.
+    for (x, y) in wh.blocked:
+        ax.add_patch(plt.Rectangle((x - 0.5, y - 0.5), 1, 1,
+                                   facecolor="#c1121f", edgecolor="white",
+                                   hatch="xx", alpha=0.7, zorder=1))
     for sku, (x, y) in PRODUCT_LOCATIONS.items():
         ax.plot(x, y, "s", color="#f0a500", markersize=10, zorder=3)
         ax.annotate(sku, (x, y), textcoords="offset points",

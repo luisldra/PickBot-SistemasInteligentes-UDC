@@ -150,3 +150,32 @@ def test_route_pedido_todo_invalido(wh):
     assert res.waypoints == []
     assert res.full_path == []
     assert res.legs == []
+
+
+# --------------------------------------------------------------------------
+# F. Restricción operativa: zonas bloqueadas
+# --------------------------------------------------------------------------
+def test_zona_bloqueada_no_transitable(wh):
+    # Toda celda bloqueada debe ser intransitable y nunca aparecer en un camino.
+    assert wh.blocked, "Se esperaba al menos una zona bloqueada en el escenario."
+    for celda in wh.blocked:
+        assert not wh.passable(celda)
+    r = astar(wh, DEPOT, PACKING)
+    assert r.found
+    assert not (set(r.path) & wh.blocked), "El camino no debe pisar zonas bloqueadas."
+
+
+def test_zona_bloqueada_fuerza_desvio(wh):
+    # La zona bloqueada parte el corredor inferior: el camino DEPOT->PACKING
+    # no puede ser la línea recta, así que su costo supera la cota Manhattan.
+    r = astar(wh, DEPOT, PACKING)
+    assert r.found
+    assert r.cost > manhattan(DEPOT, PACKING), \
+        "Con la zona bloqueada el recorrido debe ser mayor que la distancia recta."
+
+
+def test_zona_abierta_permite_ruta_recta():
+    # Si se 'abre' la zona (sin bloqueos), DEPOT->PACKING vuelve a ser la recta.
+    wh_abierta = Warehouse(blocked=set())
+    r = astar(wh_abierta, DEPOT, PACKING)
+    assert r.cost == manhattan(DEPOT, PACKING)

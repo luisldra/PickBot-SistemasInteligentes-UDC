@@ -5,3 +5,7 @@ __pycache__/
 .ipynb_checkpoints/
 .pytest_cache/
 .DS_Store
+
+# Artefactos de runtime del agente (Nivel 2)
+data/historial.csv
+data/notificaciones.log

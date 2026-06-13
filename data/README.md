@@ -1,9 +1,10 @@
 # Datos — Base de conocimiento de PickBot
 
 Esta carpeta contiene la **base de conocimiento** del asistente: el archivo
-[`catalogo_bodega.md`](catalogo_bodega.md). Es el documento que alimenta el **RAG** en los
-Niveles 1 y 2, y la fuente de verdad de las ubicaciones que usa el algoritmo A\* del
-Nivel 3.
+[`catalogo_bodega.md`](catalogo_bodega.md). Alimenta el **RAG (FAISS)** del Nivel 2 y es la
+fuente de verdad de las ubicaciones que usa el algoritmo A\* del Nivel 3. En el **Nivel 1**
+el catálogo se gestiona como **hoja de Google Sheets** (ver
+[`workflow/catalogo_seed.csv`](../workflow/catalogo_seed.csv)).
 
 > Ver también: [Nivel 1 (N8n)](../workflow/README.md) · [Niveles 2/3 (notebook)](../notebook/README.md).
 
@@ -13,39 +14,39 @@ Nivel 3.
 
 Es un manual + catálogo de la bodega central, escrito en Markdown, con cinco secciones:
 
-1. **Plano de la bodega:** cuadrícula de **12 columnas × 8 filas** con coordenadas `(x, y)`,
+1. **Plano de la bodega:** cuadrícula de **18 columnas × 12 filas** con coordenadas `(x, y)`,
    origen `(0,0)` abajo a la izquierda. Define el **DEPOT** (muelle de entrada, `(0,0)`), el
-   **PACKING** (zona de empaque, `(11,0)`) y las estanterías (obstáculos) en
-   `x = 2,3 / 5,6 / 8,9` entre `y = 1..6`.
+   **PACKING** (zona de empaque, `(17,0)`), las estanterías (obstáculos) en
+   `x = 2,3 / 5,6 / 8,9 / 11,12 / 14,15` entre `y = 2..9`, y una **zona bloqueada**
+   (mantenimiento) en `(8,0),(8,1),(9,0),(9,1)`.
 2. **Políticas de operación:** horario de picking (6:00–22:00), prioridad de pedidos
-   urgentes, manejo de frágiles y refrigerados, capacidad del carro y reabastecimiento.
-3. **Catálogo de productos:** tabla de **12 SKUs** con nombre, categoría
-   (ELECTRO / ACCESO / FRIO / FRAGIL), **ubicación `(x,y)`**, pasillo (P1–P4), stock, stock
-   mínimo y peso.
+   urgentes, manejo de frágiles y refrigerados, capacidad del carro, reabastecimiento y
+   zonas bloqueadas.
+3. **Catálogo de productos:** tabla de **24 SKUs** con nombre, categoría
+   (ELECTRO / ACCESO / FRIO / FRAGIL / HOGAR / OFICINA), **ubicación `(x,y)`**, pasillo
+   (P1–P6), stock, stock mínimo y peso.
 4. **Procedimiento de picking:** los pasos del operario (recibir pedido → validar →
    calcular ruta óptima → recorrer → empacar).
 5. **Preguntas frecuentes:** ejemplos pensados para que el RAG recupere respuestas directas.
 
 ---
 
-## 2. Cómo lo usa el RAG
+## 2. Cómo accede cada nivel al catálogo
 
-El **mismo archivo** sirve a los dos niveles conversacionales:
+### Nivel 1 — N8n (Google Sheets, lookup estructurado)
+El flujo de N8n **no usa RAG**: el catálogo vive en una **hoja de Google Sheets** y el agente
+la consulta con la herramienta `Consultar_Catalogo` (lectura de filas). Es una decisión
+deliberada: para una **tabla estructurada** de 24 filas, un *lookup* determinista es más
+exacto que la recuperación semántica por embeddings (pensada para texto libre); además la hoja
+es editable por cualquiera y hace de inventario. Las políticas (texto corto) van en el *system
+message*. Detalles y justificación en [`workflow/README.md`](../workflow/README.md).
 
-### Nivel 1 — N8n (Supabase Vector Store)
-El flujo de N8n indexa el catálogo en un **Supabase Vector Store** y lo expone al agente
-como la herramienta RAG `Catalogo_Bodega` (modo `retrieve-as-tool`, `topK: 4`), con
-embeddings de OpenAI. El agente lo consulta para responder sobre ubicaciones, categorías,
-políticas y horarios. Detalles en [`workflow/README.md`](../workflow/README.md).
-
-### Nivel 2 — LangChain (FAISS)
+### Nivel 2 — LangChain (FAISS, RAG semántico)
 En [`src/agent.py`](../src/agent.py), `build_agent()` carga este archivo con `TextLoader`, lo
 trocea con `RecursiveCharacterTextSplitter` (`chunk_size=500`, `chunk_overlap=80`) y construye
-un índice **FAISS** con `OpenAIEmbeddings`. El `retriever` (k=4) alimenta la Tool
-`buscar_producto`. Detalles en [`notebook/README.md`](../notebook/README.md).
-
-En ambos casos la idea es la misma: el agente recupera fragmentos relevantes del catálogo y
-responde con base en ellos (RAG).
+un índice **FAISS** con `GoogleGenerativeAIEmbeddings` (Gemini). El `retriever` (k=4) alimenta la Tool
+`buscar_producto`. Aquí el RAG **sí** aporta: demuestra la técnica de recuperación semántica
+sobre el manual completo. Detalles en [`notebook/README.md`](../notebook/README.md).
 
 ---
 
@@ -57,14 +58,15 @@ entre los tres niveles:
 
 | Concepto en el catálogo | Constante en `warehouse.py` |
 |---|---|
-| Cuadrícula 12×8 | `WIDTH = 12`, `HEIGHT = 8` |
-| Estanterías en `x = 2,3 / 5,6 / 8,9`, `y = 1..6` | `SHELVES` |
+| Cuadrícula 18×12 | `WIDTH = 18`, `HEIGHT = 12` |
+| Estanterías en `x = 2,3 / 5,6 / 8,9 / 11,12 / 14,15`, `y = 2..9` | `SHELVES` |
+| Zona bloqueada `(8,0),(8,1),(9,0),(9,1)` | `BLOCKED` |
 | DEPOT `(0,0)` | `DEPOT = (0, 0)` |
-| PACKING `(11,0)` | `PACKING = (11, 0)` |
+| PACKING `(17,0)` | `PACKING = (17, 0)` |
 | Ubicación `(x,y)` de cada SKU (tabla §3) | `PRODUCT_LOCATIONS` |
 
-Por ejemplo, el Monitor 24" (`A-1003`) está en `(1,1)` tanto en la tabla del catálogo como en
-`PRODUCT_LOCATIONS`; la Vajilla cerámica (`D-4003`) en `(10,2)`, etc. Si modificas una
+Por ejemplo, el Monitor 24" (`A-1003`) está en `(1,5)` tanto en la tabla del catálogo como en
+`PRODUCT_LOCATIONS`; la Vajilla cerámica (`D-4003`) en `(10,5)`, etc. Si modificas una
 ubicación en el catálogo, actualiza también `PRODUCT_LOCATIONS` (y viceversa) para no romper
 la coherencia que evalúa la rúbrica.
 

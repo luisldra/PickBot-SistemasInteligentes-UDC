@@ -191,7 +191,7 @@ def route_pedido(wh: Warehouse, skus: list[str], algorithm=astar,
 
 if __name__ == "__main__":
     wh = Warehouse()
-    print("== Tramo simple DEPOT -> Vajilla cerámica (10,2) ==")
+    print("== Tramo simple DEPOT -> Vajilla cerámica (10,5) ==")
     print(astar(wh, DEPOT, PRODUCT_LOCATIONS["D-4003"]).summary())
     print(bfs(wh, DEPOT, PRODUCT_LOCATIONS["D-4003"]).summary())
 

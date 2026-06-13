@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PickBot — Asistente de Bodega</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="app__header">
+      <div class="brand">
+        <span class="brand__logo">📦</span>
+        <div>
+          <h1>PickBot</h1>
+          <p>Asistente inteligente de bodega · A* + Gemini</p>
+        </div>
+      </div>
+      <button id="config-btn" class="icon-btn" title="Configurar webhook">⚙️</button>
+    </header>
+
+    <!-- Panel de configuración del webhook (se guarda en localStorage) -->
+    <section id="config-panel" class="config hidden">
+      <label for="webhook-url">URL del webhook de n8n</label>
+      <input id="webhook-url" type="url"
+             placeholder="https://luisldra99.app.n8n.cloud/webhook/pickbot" />
+      <small>Se guarda en este navegador. Usa la URL de <b>producción</b> (workflow activo) o
+      la de <b>test</b> mientras desarrollas en n8n.</small>
+      <button id="config-save" class="btn">Guardar</button>
+    </section>
+
+    <section id="chat" class="chat" aria-live="polite"></section>
+
+    <form id="chat-form" class="composer" autocomplete="off">
+      <input id="chat-input" class="composer__input" type="text"
+             placeholder="Ej: arma un pedido con un monitor, una copa y leche…"
+             aria-label="Mensaje" required />
+      <button id="send-btn" class="btn composer__send" type="submit">Enviar</button>
+    </form>
+
+    <footer class="app__footer">
+      <div class="suggestions" id="suggestions">
+        <button class="chip" data-msg="¿Dónde está el monitor 24 pulgadas?">¿Dónde está el monitor?</button>
+        <button class="chip" data-msg="¿Qué productos son frágiles?">Productos frágiles</button>
+        <button class="chip" data-msg="Arma un pedido con teclado, vajilla cerámica, hub usb y yogurt y dame la ruta óptima">Pedir una ruta</button>
+      </div>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

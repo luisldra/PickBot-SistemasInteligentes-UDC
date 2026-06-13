@@ -43,25 +43,33 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 ---
 
 ## Diapositiva 4 — N8n: Descripción del Pipeline  *(Nivel 1 ≤ 3.5)*
-- **1) Trigger:** `Chat Trigger` (webhook público de chat).
-- **2) Procesamiento:** `AI Agent` con `OpenAI Chat Model` (gpt-4o-mini, temp=0),
-  `Postgres Chat Memory` (memoria conversacional) y `Supabase Vector Store` + `Embeddings
-  OpenAI` como herramienta RAG sobre el catálogo. Herramienta HTTP `Planificar_Ruta`.
-- **3) Salida:** respuesta del agente en el propio chat.
-- **Captura:** *(insertar screenshot del flujo completo)*.
-- **Métricas generales:** nodos activos = 6 · trigger = Chat/Webhook ·
-  tiempo medio de ejecución ≈ `<X>` s · tasa de éxito en pruebas = `<X>` %.
+- **1) Trigger:** `Webhook` (POST `{sessionId, message}`), consumido por la página web.
+- **2) Procesamiento:** `AI Agent` con `Google Gemini Chat Model` (gemini-flash-lite, temp=0),
+  `Simple Memory` (ventana por sesión) y dos herramientas: `Consultar_Catalogo`
+  (Google Sheets, lookup del inventario) y `Planificar_Ruta` (HTTP → A\*).
+- **3) Registro:** nodo `Google Sheets` (append) escribe cada interacción en la hoja
+  `Historial`.
+- **4) Salida:** `Respond to Webhook` devuelve `{respuesta}` a la web.
+- **5) Notificación:** filtro `Check Route Planned` → `Send Pickup Notification` (Gmail);
+  envía un correo al operario **solo cuando se planificó una ruta**.
+- **Captura:** *(insertar screenshot del flujo completo, la hoja Historial y el correo)*.
+- **Métricas generales:** nodos = 10 · trigger = Webhook ·
+  tiempo medio ≈ `<X>` s · tasa de éxito en pruebas = `<X>` %.
 
 ---
 
 ## Diapositiva 5 — N8n: Paso a Paso  *(Nivel 1 ≤ 3.5)*
-1. **Acceder a N8n** e iniciar un nuevo workflow.
-2. **Crear el workflow** y añadir el nodo `Chat Trigger` (modo público).
-3. **Configurar el trigger** y conectar el `AI Agent`.
-4. **Nodos de procesamiento:** enlazar `OpenAI Chat Model`, `Postgres Chat Memory`,
-   `Supabase Vector Store` (+ `Embeddings OpenAI`) y la herramienta HTTP `Planificar_Ruta`.
-5. **Salida:** el `Chat Trigger` público devuelve la respuesta del agente.
-6. **Activar** el workflow y probar con preguntas reales.
+1. **Crear la hoja de Google Sheets** (pestañas `Catalogo` con `catalogo_seed.csv` e
+   `Historial`).
+2. **Importar el workflow** y conectar credenciales de **Gemini**, **Google Sheets** (ID) y
+   **Gmail**.
+3. **Configurar el `Webhook`** y conectar el `AI Agent`.
+4. **Nodos de procesamiento:** enlazar `Google Gemini Chat Model`, `Simple Memory`,
+   `Consultar_Catalogo` (Sheets) y `Planificar_Ruta` (HTTP).
+5. **Registro y salida:** `Google Sheets` (append a `Historial`) → `Respond to Webhook`.
+6. **Notificación:** `Check Route Planned` (filtro) → `Send Pickup Notification` (Gmail), solo
+   cuando hay ruta.
+7. **Activar** el workflow, abrir la **web** (`docs/`) y probar con preguntas reales.
 *(Adjuntar captura por paso.)*
 
 ---
@@ -74,17 +82,18 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 ---
 
 ## Diapositiva 7 — LangChain: Arquitectura y Componentes  *(Nivel 2 ≤ 4.5)*
-- **LLM:** `ChatOpenAI(model="gpt-4o-mini", temperature=0)`.
-- **ChatPromptTemplate:** system message (rol PickBot) + `MessagesPlaceholder("chat_history")`
-  + `{input}` + `agent_scratchpad`.
-- **Tools:** `buscar_producto` (RAG/retriever FAISS) y `planificar_ruta` (A\*).
-- **Agent:** `create_tool_calling_agent` + `AgentExecutor` (razonamiento tipo ReAct).
-- *(Insertar fragmento del `ChatPromptTemplate` de `src/agent.py`.)*
+- **LLM:** `ChatGoogleGenerativeAI(model="gemini-flash-lite-latest", temperature=0)` (Gemini,
+  mismo proveedor que el Nivel 1).
+- **System prompt** (rol PickBot) con reglas estrictas para citar la mejora EXACTA.
+- **Tools:** `buscar_producto` (RAG/retriever FAISS con embeddings Gemini) y `planificar_ruta` (A\*).
+- **Agent:** `create_agent` (LangChain 1.x / LangGraph, razonamiento ReAct).
+- **Réplica del Nivel 1:** historial en `data/historial.csv` + notificación al planificar ruta.
+- *(Insertar fragmento de `build_agent()` de `src/agent.py`.)*
 
 ---
 
 ## Diapositiva 8 — LangChain: Código, CoT y RAG  *(Nivel 2 ≤ 4.5)*
-- **Fragmento de código:** definición de las Tools y del `AgentExecutor` (`src/agent.py`).
+- **Fragmento de código:** definición de las Tools y de `create_agent` (`src/agent.py`).
 - **Cadena de pensamiento:** ReAct — con `verbose=True` se ve cómo el agente decide
   qué Tool invocar (ej. detecta "ruta de pedido" → llama `planificar_ruta`).
 - **Persistencia / RAG:** vector store **FAISS** sobre `data/catalogo_bodega.md`
@@ -102,8 +111,9 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 - **Selección justificada:** la ruta de picking es un problema de **camino de costo mínimo
   en un grafo**; A\* es óptimo y eficiente con una heurística admisible → ideal frente a
   búsqueda ciega.
-- **Espacio de estados:** cuadrícula 12×8; estados = celdas de pasillo; estanterías =
-  obstáculos; sucesores 4-conexos con costo 1.
+- **Espacio de estados:** cuadrícula 18×12 (6 pasillos, 24 productos); estados = celdas de
+  pasillo; estanterías y **zonas bloqueadas** (mantenimiento) = obstáculos; sucesores
+  4-conexos con costo 1.
 - **Heurística h(n):** distancia **Manhattan** al objetivo. Admisible (nunca sobreestima en
   grid 4-conexo) y consistente → A\* óptimo.
 - **Condición de meta:** llegar a la ubicación del producto / a PACKING.
@@ -116,24 +126,25 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 
 **Métrica 1 — A\* (informada) vs BFS (ciega):** *(salida real de `benchmark.py`)*
 
-| Tramo | Costo | Nodos A* | Nodos BFS | Reducción | t A* (ms) | t BFS (ms) |
-|---|---|---|---|---|---|---|
-| DEPOT→A-1003 | 2 | 4 | 5 | 20% | 0.023 | 0.011 |
-| DEPOT→C-3001 | 13 | 32 | 47 | 32% | 0.055 | 0.045 |
-| DEPOT→D-4003 | 12 | 21 | 42 | 50% | 0.036 | 0.039 |
-| A-1003→D-4001 | 16 | 45 | 58 | 22% | 0.081 | 0.060 |
-| B-2002→PACKING | 11 | 12 | 51 | 76% | 0.022 | 0.046 |
+| Tramo | Costo | Nodos A* | Nodos BFS | Reducción |
+|---|---|---|---|---|
+| DEPOT→A-1003 | 6 | 12 | 22 | 45% |
+| DEPOT→C-3001 | 16 | 48 | 59 | 19% |
+| DEPOT→F-6001 | 27 | 68 | 93 | 27% |
+| DEPOT→PACKING (cruza zona bloqueada) | 37 | 114 | 132 | 14% |
+| A-1003→D-4001 | 15 | 24 | 71 | 66% |
+| B-2002→PACKING | 26 | 92 | 132 | 30% |
 
-→ **Reducción media de nodos explorados: ~40 %** con el **mismo costo óptimo**.
+→ **Reducción media de nodos explorados: ~33 %** con el **mismo costo óptimo**.
 
 **Métrica 2 — Ruta optimizada vs naive** (pedido de 5 productos):
 
 | Estrategia | Costo (pasos) | Nodos A* |
 |---|---|---|
-| Naive (Nivel 2) | 49 | 95 |
-| A\* + nearest (Nivel 3) | 37 | 62 |
+| Naive (Nivel 2) | 73 | 158 |
+| A\* + nearest (Nivel 3) | 53 | 85 |
 
-→ **Mejora de distancia ≈ 24.5 %** frente al Nivel 2.
+→ **Mejora de distancia ≈ 27.4 %** frente al Nivel 2.
 
 - **Visualización:** insertar `assets/ruta_pedido.png` y `assets/astar_vs_bfs.png`.
 - **Análisis crítico:** A\* se integra como Tool del agente; el LLM traduce lenguaje natural
@@ -147,6 +158,6 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 ## Diapositiva 12 — Conclusiones
 - **Nivel 1:** el flujo N8n resuelve el caso con RAG en minutos (prototipo visual).
 - **Nivel 2:** LangChain replica y **supera** el caso añadiendo la Tool de ruta y control fino.
-- **Nivel 3:** A\* reduce ~40 % los nodos vs BFS y ~25 % la distancia vs la ruta naive.
+- **Nivel 3:** A\* reduce ~33 % los nodos vs BFS y ~27 % la distancia vs la ruta naive.
 - **Aprendizajes:** integración LLM ↔ algoritmo clásico; importancia de heurísticas admisibles.
 - **Trabajo futuro:** metaheurística para el TSP completo; despliegue de la API; dataset real.

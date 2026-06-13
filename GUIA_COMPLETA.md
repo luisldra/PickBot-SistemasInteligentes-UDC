@@ -6,8 +6,8 @@
 > necesita. Si solo vas a leer un archivo del proyecto, lee este.
 
 > **Documentos relacionados (más técnicos):** [README.md](README.md) (resumen y comandos),
-> [docs/DESIGN.md](docs/DESIGN.md) (justificación técnica), [docs/contenido_pptx.md](docs/contenido_pptx.md)
-> (texto de las diapositivas), [docs/guiones.md](docs/guiones.md) (guion de videos y sustentación).
+> [documentation/DESIGN.md](documentation/DESIGN.md) (justificación técnica), [documentation/contenido_pptx.md](documentation/contenido_pptx.md)
+> (texto de las diapositivas), [documentation/guiones.md](documentation/guiones.md) (guion de videos y sustentación).
 
 ---
 
@@ -85,7 +85,7 @@ una copa de vidrio y leche". PickBot entiende el mensaje, busca dónde está cad
 Ser claros con el alcance es parte de la nota (evita "prometer de más").
 
 **✅ Lo que SÍ hace:**
-- Responde preguntas sobre un catálogo de 12 productos y las políticas de la bodega (RAG).
+- Responde preguntas sobre un catálogo de 24 productos y las políticas de la bodega.
 - Calcula la ruta óptima **entre dos puntos** evitando estanterías (algoritmo A\*).
 - Para un pedido de varios productos, decide un **buen orden** de visita y une los tramos.
 - Mide y compara: cuántos pasos, cuántos nodos explora, cuánto tarda, y cuánto mejora frente
@@ -99,7 +99,7 @@ Ser claros con el alcance es parte de la nota (evita "prometer de más").
   mejora futura propuesta es usar una *metaheurística* para esto.
 - **No usa una bodega real con sensores**: trabajamos con un plano simulado (una cuadrícula),
   que es la abstracción estándar y suficiente para demostrar la técnica.
-- **No reentrena modelos de IA**: usamos un modelo de lenguaje ya existente (de OpenAI).
+- **No reentrena modelos de IA**: usamos un modelo de lenguaje ya existente (de Google, Gemini).
 
 ---
 
@@ -130,36 +130,58 @@ Ser claros con el alcance es parte de la nota (evita "prometer de más").
 
 ## 6. Las tres etapas, decisión por decisión
 
-### Etapa / Nivel 1 — Automatización visual con N8n
-**Qué mostramos:** un flujo donde, sin escribir casi código, un chat recibe la pregunta, una
-IA la responde consultando el catálogo, recuerda la conversación y puede pedir la ruta.
+### Etapa / Nivel 1 — Automatización visual con N8n (Gemini + Google Sheets)
+**Qué mostramos:** un flujo donde, sin escribir casi código, un **webhook** recibe la
+pregunta, una IA (**Google Gemini**) la responde consultando el catálogo, recuerda la
+conversación, puede pedir la ruta, **registra cada interacción en una hoja de Google Sheets**
+(historial) y devuelve la respuesta a una **página web** propia.
 
 **Decisiones y porqués:**
-- **Usamos el patrón que enseñó el profesor** (chat → Agente IA → memoria → base de
-  conocimiento). Decisión segura: va alineado con lo evaluado.
-- **Memoria en Postgres** y **base de conocimiento en Supabase**: son los bloques estándar de
-  N8n para "recordar" y para "buscar en documentos".
-- **Una herramienta HTTP** que llama a nuestra calculadora de rutas (la del Nivel 3). Así,
-  incluso el flujo visual puede planificar recorridos.
+- **Modelo Google Gemini:** gratuito para la demo y se integra de forma nativa con Google
+  Sheets, simplificando credenciales.
+- **Catálogo en Google Sheets en vez de un "buscador semántico" (RAG):** el catálogo es una
+  **tabla** (24 filas); para datos así, **buscar la fila exacta es más preciso** que la
+  búsqueda por parecido, y además la hoja la puede editar cualquiera y sirve de inventario.
+  (El "buscador semántico" sí lo usamos en el Nivel 2, donde aporta de verdad.)
+- **Historial en Google Sheets:** cada pregunta/respuesta se guarda como una fila, dejando una
+  bitácora de todo lo que pasa.
+- **Aviso por correo (Gmail) solo cuando se arma una ruta:** un filtro detecta si la respuesta
+  es una ruta de picking y, en ese caso, envía un correo al operario con el recorrido. En
+  consultas normales (catálogo, horarios) no se manda nada. Así el operario recibe la orden de
+  preparación sin tener que estar mirando el chat.
+- **Memoria de ventana** (en vez de una base de datos): recuerda los últimos turnos por sesión,
+  suficiente para la conversación, sin montar Postgres.
+- **Una herramienta HTTP** que llama a nuestra calculadora de rutas (Nivel 3): así el flujo
+  visual también planifica recorridos.
+- **Webhook + página web:** usamos un webhook (no el chat por defecto de N8n) para tener una
+  **interfaz propia** que controlamos nosotros.
 
-**Archivo:** [workflow/pickbot_n8n.json](workflow/pickbot_n8n.json) (se importa en N8n).
-Explicación detallada en [workflow/README.md](workflow/README.md).
+**Archivos:** [workflow/pickbot_n8n.json](workflow/pickbot_n8n.json) (se importa en N8n),
+[workflow/catalogo_seed.csv](workflow/catalogo_seed.csv) (para sembrar la hoja) y la web en
+[docs/](docs/). Explicación detallada en [workflow/README.md](workflow/README.md) y
+[docs/README.md](docs/README.md).
 
 ### Etapa / Nivel 2 — El mismo asistente, ahora en código (LangChain)
 **Qué mostramos:** el mismo comportamiento del Nivel 1, pero programado, lo que da **control
 total** y permite **pruebas automáticas**.
 
 **Decisiones y porqués:**
-- **Temperatura 0** en el modelo: queremos respuestas **precisas y repetibles** (una bodega no
-  necesita creatividad, necesita exactitud).
-- **RAG con FAISS** (una base de búsqueda que corre en el propio computador): es **gratis y
-  reproducible**, ideal para el notebook y la demo.
+- **Mismo modelo que el Nivel 1 (Google Gemini)**: una sola clave (`GOOGLE_API_KEY`) para los
+  dos niveles. Temperatura 0 → respuestas **precisas y repetibles** (una bodega necesita
+  exactitud, no creatividad).
+- **RAG con FAISS + embeddings de Gemini** (una base de búsqueda que corre en el propio
+  computador): es **reproducible** y demuestra la **recuperación semántica** (la técnica que
+  distingue al Nivel 2; en el Nivel 1 el catálogo era un lookup de Sheets).
 - **Dos herramientas**: "buscar_producto" (consulta el catálogo) y "planificar_ruta" (calcula
   el recorrido). La de rutas es **Python puro**: funciona aunque no haya clave de IA, lo que
   permite probar y demostrar el Nivel 3 sin depender de internet.
-- **Razonamiento ReAct**: el agente "piensa en voz alta" qué herramienta necesita antes de
-  actuar. Esto es lo que se ve con `verbose=True` y sirve para explicar la "cadena de
-  pensamiento" que pide la rúbrica.
+- **Replica el Nivel 1 en código**: cada interacción se guarda en `data/historial.csv`
+  (como la hoja `Historial`) y al planificar una ruta se emite una **notificación** (como el
+  correo). La notificación se dispara **dentro de la herramienta**, así que es exacta.
+- **Métricas honestas**: el agente tiene **prohibido inventar** el porcentaje de mejora; cita
+  el valor exacto que devuelve el algoritmo.
+- **Razonamiento ReAct** (`create_agent` de LangChain): el agente decide qué herramienta usar
+  antes de actuar; sirve para explicar la "cadena de pensamiento" que pide la rúbrica.
 
 **Archivos:** [src/agent.py](src/agent.py) (el agente), [notebook/PickBot.ipynb](notebook/PickBot.ipynb)
 (la demostración celda por celda), [src/api.py](src/api.py) (lo publica como servicio web).
@@ -170,16 +192,18 @@ Más detalle en [src/README.md](src/README.md) y [notebook/README.md](notebook/R
 el camino más corto, y lo **medimos** para demostrar que es mejor que buscar a ciegas.
 
 **Decisiones y porqués (esta es la parte más evaluada):**
-- **Modelamos la bodega como una cuadrícula 12×8.** Las estanterías son "muros" y los pasillos
-  son por donde se camina. Es la forma estándar y defendible de representar un almacén.
+- **Modelamos la bodega como una cuadrícula 18×12** con 6 pasillos y 24 productos. Las
+  estanterías son "muros" y los pasillos son por donde se camina. Añadimos además **zonas
+  bloqueadas** (un tramo en mantenimiento) como restricción operativa, que obligan al
+  algoritmo a calcular un desvío. Es la forma estándar y defendible de representar un almacén.
 - **Elegimos A\*** porque encuentra **siempre el camino óptimo** y, gracias a su "pista", es
   **más eficiente** que métodos que exploran a ciegas (como BFS). Otros métodos o no son
   óptimos o exploran de más.
 - **La pista (heurística) es la distancia Manhattan.** Es **admisible**: nunca exagera lo que
   falta para llegar, y por eso A\* garantiza el camino óptimo. (La explicación formal está en
-  [docs/DESIGN.md](docs/DESIGN.md), sección 2.3 — es la pregunta más probable en la sustentación.)
+  [documentation/DESIGN.md](documentation/DESIGN.md), sección 2.3 — es la pregunta más probable en la sustentación.)
 - **Comparamos A\* contra BFS** (búsqueda ciega) para evidenciar el valor de la pista: **mismo
-  resultado óptimo, pero explorando ~40% menos**.
+  resultado óptimo, pero explorando ~33% menos**.
 - **Para varios productos** decidimos el orden con "vecino más cercano" (ir siempre a lo más
   cerca). **Somos honestos**: esa parte es una buena aproximación, no la perfecta; la mejora
   del ~25% frente a no optimizar viene de aquí, no de A\* en sí.
@@ -199,7 +223,7 @@ proyecto/
 ├── requirements.txt      ← lista de programas (librerías) que hay que instalar
 │
 ├── data/                 ← la "base de conocimiento" del asistente
-│   └── catalogo_bodega.md   (plano, políticas y los 12 productos)
+│   └── catalogo_bodega.md   (plano, políticas y los 24 productos)
 │
 ├── src/                  ← TODO el código
 │   ├── warehouse.py         (el plano de la bodega: dónde hay muros y productos)
@@ -213,9 +237,12 @@ proyecto/
 ├── notebook/             ← demostración ejecutable paso a paso (Niveles 2 y 3)
 │   └── PickBot.ipynb
 ├── workflow/             ← el flujo de N8n para importar  ← Nivel 1
-│   └── pickbot_n8n.json
+│   ├── pickbot_n8n.json     (flujo Gemini + Google Sheets)
+│   └── catalogo_seed.csv    (24 productos para sembrar la hoja)
+├── docs/                 ← página web estática (Nivel 1) — publicada en GitHub Pages
 ├── assets/               ← imágenes generadas (el plano con la ruta)
-└── docs/                 ← documentos de apoyo
+├── render.yaml           ← despliegue de la API A* en Render
+└── documentation/        ← documentos de apoyo
     ├── DESIGN.md            (justificación técnica detallada)
     ├── contenido_pptx.md    (el texto listo para las 12 diapositivas)
     └── guiones.md           (qué decir en los videos y en la sustentación)
@@ -253,12 +280,12 @@ python visualize.py     # genera las imágenes en la carpeta assets/
 **Paso 4 — Probar las pruebas automáticas (confirma que todo está correcto):**
 ```bash
 cd ..                   # volver a la carpeta proyecto
-python -m pytest -v     # deben pasar 36 pruebas
+python -m pytest -v     # deben pasar 44 pruebas
 ```
 
-**Paso 5 (opcional) — Usar el asistente completo con IA.** Necesitas una clave de OpenAI:
+**Paso 5 (opcional) — Usar el asistente completo con IA.** Necesitas una clave de Google Gemini (gratis en Google AI Studio):
 ```bash
-export OPENAI_API_KEY="aquí-va-tu-clave"
+export GOOGLE_API_KEY="aquí-va-tu-clave"
 cd src
 python agent.py
 ```
@@ -281,11 +308,11 @@ En la sustentación (exposición + demo en vivo + preguntas) hay que evidenciar:
 4. **Una demo en vivo con un pedido NUEVO** (distinto al de los videos). Ejemplo sugerido:
    `["teclado", "vajilla cerámica", "hub usb", "yogurt"]`.
 5. **Que cada integrante entiende su parte** (las respuestas a las preguntas típicas están en
-   [src/README.md](src/README.md) y [docs/DESIGN.md](docs/DESIGN.md)).
+   [src/README.md](src/README.md) y [documentation/DESIGN.md](documentation/DESIGN.md)).
 
 El texto exacto para cada una de las 12 diapositivas está en
-[docs/contenido_pptx.md](docs/contenido_pptx.md), y qué decir en los videos en
-[docs/guiones.md](docs/guiones.md).
+[documentation/contenido_pptx.md](documentation/contenido_pptx.md), y qué decir en los videos en
+[documentation/guiones.md](documentation/guiones.md).
 
 ---
 
@@ -319,9 +346,9 @@ En [src/search.py](src/search.py), la función `route_pedido` (estrategia `"near
 donde se podría implementar la **metaheurística** (mejora futura para apuntar a más nota).
 
 ### 10.5 Cambiar lo que responde o cómo se comporta el asistente
-En [src/agent.py](src/agent.py), el texto del `system` dentro de `build_agent` (la
-"personalidad" e instrucciones del asistente). El modelo de IA se cambia en el parámetro
-`model` (por defecto `gpt-4o-mini`).
+En [src/agent.py](src/agent.py), la constante `SYSTEM_MSG` (la "personalidad" e instrucciones
+del asistente). El modelo de IA se cambia en el parámetro `model` de `build_agent` (por
+defecto `gemini-flash-lite-latest`).
 
 ### 10.6 Cambiar el flujo de N8n
 Se hace **dentro de N8n** tras importar [workflow/pickbot_n8n.json](workflow/pickbot_n8n.json).
@@ -334,12 +361,12 @@ Pasos en [workflow/README.md](workflow/README.md). Al terminar, exporta tu propi
 El proyecto fue **revisado y probado**:
 - Un revisor independiente auditó el diseño y la correctitud: **no hay errores graves**; A\* da
   el camino óptimo y la heurística es correcta.
-- Hay **36 pruebas automáticas** ([tests/](tests/)) que verifican: que A\* da el óptimo, que la
+- Hay **39 pruebas automáticas** ([tests/](tests/)) que verifican: que A\* da el óptimo, que la
   pista no exagera, casos límite (pedido vacío, producto inexistente, inicio = destino), y que
   el asistente no repite productos ni ignora en silencio los que no reconoce.
 - Cualquiera puede re-verificar con `python -m pytest -v`.
 
-Los detalles de la revisión y las correcciones aplicadas están en [docs/DESIGN.md](docs/DESIGN.md)
+Los detalles de la revisión y las correcciones aplicadas están en [documentation/DESIGN.md](documentation/DESIGN.md)
 (sección 6, "Riesgos y mitigaciones").
 
 ---
@@ -347,10 +374,14 @@ Los detalles de la revisión y las correcciones aplicadas están en [docs/DESIGN
 ## 12. Lo que falta por hacer (tareas humanas)
 
 El código y la documentación están listos. Lo que depende del grupo:
-1. **Conseguir una clave de OpenAI** y ponerla (`OPENAI_API_KEY`) para usar la IA.
-2. **Montar el flujo en N8n** real, conectar las credenciales y **exportar tu propio JSON**.
-3. **Grabar los dos videos** (uno de N8n, uno de LangChain) siguiendo [docs/guiones.md](docs/guiones.md).
-4. **Llenar la plantilla PowerPoint** oficial con el texto de [docs/contenido_pptx.md](docs/contenido_pptx.md)
+1. **Conseguir la clave de IA:** una sola de **Google Gemini** (`GOOGLE_API_KEY`, gratis en
+   Google AI Studio) sirve para los Niveles 1 y 2.
+2. **Montar el flujo en N8n** real: crear la hoja de Google Sheets (pestañas `Catalogo` con
+   `workflow/catalogo_seed.csv` e `Historial`), conectar las credenciales de Gemini, Sheets y
+   Gmail (y poner el correo del operario en *Send Pickup Notification*), probar el webhook y
+   **exportar tu propio JSON**. Luego servir la web (`docs/`) y apuntarla al webhook (botón ⚙️).
+3. **Grabar los dos videos** (uno de N8n + web, uno de LangChain) siguiendo [documentation/guiones.md](documentation/guiones.md).
+4. **Llenar la plantilla PowerPoint** oficial con el texto de [documentation/contenido_pptx.md](documentation/contenido_pptx.md)
    (poner nombres, correos y los enlaces de los videos).
 5. **Ensayar la sustentación**: cada integrante dueño de su parte, y preparar la demo en vivo
    con un pedido nuevo.

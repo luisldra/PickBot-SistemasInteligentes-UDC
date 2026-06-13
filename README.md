@@ -10,8 +10,8 @@ El proyecto se desarrolla en tres niveles acumulativos sobre el **mismo caso de 
 
 | Nivel | Tecnología | Qué hace | Carpeta |
 |---|---|---|---|
-| **1** | N8n | Agente RAG visual (chat → AI Agent → memoria + vector store) | [`workflow/`](workflow/) |
-| **2** | LangChain | Mismo agente en Python con Tools, RAG y razonamiento ReAct | [`src/agent.py`](src/agent.py), [`notebook/`](notebook/) |
+| **1** | N8n + Gemini | Agente visual (webhook → AI Agent → memoria + catálogo en Google Sheets) con **log de historial** y **aviso por Gmail** al planificar ruta; lo consume una **web estática** | [`workflow/`](workflow/), [`docs/`](docs/) |
+| **2** | LangChain | Mismo agente en Python con Tools, RAG (FAISS) y razonamiento ReAct | [`src/agent.py`](src/agent.py), [`notebook/`](notebook/) |
 | **3** | Búsqueda A\* | Planificador de ruta integrado como Tool del agente | [`src/search.py`](src/search.py) |
 
 ## Arquitectura
@@ -20,15 +20,15 @@ El proyecto se desarrolla en tres niveles acumulativos sobre el **mismo caso de 
 Usuario (chat)
      │
      ▼
-┌──────────────┐   RAG    ┌────────────────────┐
-│  AI Agent    │◄────────►│ Vector Store +     │  catálogo_bodega.md
-│ (N8n /       │  memoria │ Embeddings         │
-│  LangChain)  │◄────────►│ Postgres / buffer  │
-└──────┬───────┘          └────────────────────┘
+┌──────────────┐  catálogo ┌────────────────────┐
+│  AI Agent    │◄─────────►│ N1: Google Sheets  │  catálogo + historial
+│ (N8n+Gemini /│  memoria  │ N2: FAISS (RAG)    │  (N2: catalogo_bodega.md)
+│  LangChain)  │◄─────────►│ buffer / código    │
+└──────┬───────┘           └────────────────────┘
        │ Tool: planificar_ruta
        ▼
 ┌──────────────────────────┐
-│  A*  (Nivel 3)           │  grid 12×8, heurística Manhattan admisible
+│  A*  (Nivel 3)           │  grid 18×12, heurística Manhattan admisible
 │  src/search.py + api.py  │  → orden óptimo, costo, métricas
 └──────────────────────────┘
 ```
@@ -47,9 +47,13 @@ proyecto/
 │   └── api.py                  # endpoint HTTP del planificador (lo usa N8n)
 ├── tests/                      # suite pytest (A*, heurística, rutas, agente)
 ├── notebook/PickBot.ipynb      # notebook entregable (Niveles 2 y 3)
-├── workflow/pickbot_n8n.json   # flujo N8n importable (Nivel 1)
+├── workflow/
+│   ├── pickbot_n8n.json        # flujo N8n importable (Nivel 1, Gemini + Sheets)
+│   └── catalogo_seed.csv       # 24 productos para sembrar la hoja Catalogo
+├── docs/                       # página web estática (Nivel 1) — publicada en GitHub Pages
 ├── assets/                     # figuras generadas (PNG)
-├── docs/                       # contenido del PPTX y guiones
+├── documentation/              # contenido del PPTX y guiones
+├── render.yaml                 # despliegue de la API A* en Render
 ├── requirements.txt
 └── README.md
 ```
@@ -59,29 +63,38 @@ proyecto/
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-export OPENAI_API_KEY="sk-..."          # necesario para el LLM y los embeddings
+export GOOGLE_API_KEY="AIza..."         # Gemini (LLM y embeddings) — Google AI Studio
 
-# Pruebas (no requieren clave): 36 tests de A*, heurística, rutas y agente
+# Pruebas (no requieren clave): 44 tests de A*, heurística, rutas y agente
 pip install pytest && python -m pytest -v
 
 # Nivel 3 (sin clave): algoritmos y métricas
 cd src && python search.py && python benchmark.py && python visualize.py
 
-# Nivel 2: agente completo (requiere clave)
+# Nivel 2: agente completo (Gemini, requiere GOOGLE_API_KEY)
 python agent.py
 
 # API para integrar con N8n (Nivel 1)
 uvicorn api:app --port 8000
 ```
 
-Importa `workflow/pickbot_n8n.json` en tu instancia de N8n y configura las credenciales
-de OpenAI, Postgres y Supabase. La herramienta HTTP del agente apunta a
-`http://localhost:8000/planificar_ruta`.
+Importa `workflow/pickbot_n8n.json` en tu instancia de N8n y configura las credenciales de
+**Google Gemini** y **Google Sheets** (con el ID de tu hoja; siembra la pestaña `Catalogo`
+con `workflow/catalogo_seed.csv` y crea la pestaña `Historial`). La herramienta HTTP del
+agente apunta a `http://localhost:8000/planificar_ruta`.
+
+```bash
+# Página web estática (Nivel 1): consume el webhook de n8n
+cd docs && python -m http.server 5500   # abre http://localhost:5500
+```
+
+Detalles del flujo en [`workflow/README.md`](workflow/README.md) y de la web en
+[`docs/README.md`](docs/README.md).
 
 ## Resultados (Nivel 3)
 
-- **A\* vs BFS:** mismo costo óptimo, **~40 % menos nodos explorados** en promedio.
-- **Ruta optimizada vs naive:** **~25 % menos distancia** de recorrido.
+- **A\* vs BFS:** mismo costo óptimo, **~33 % menos nodos explorados** en promedio.
+- **Ruta optimizada vs naive:** **~27 % menos distancia** de recorrido.
 
 Las cifras exactas y las gráficas se generan con `python benchmark.py` y `python visualize.py`.
 
@@ -90,10 +103,13 @@ Las cifras exactas y las gráficas se generan con `python benchmark.py` y `pytho
 | Aspecto | N8n (Nivel 1) | LangChain (Nivel 2) |
 |---|---|---|
 | Paradigma | Visual, low-code | Programático (Python) |
+| LLM | Google Gemini | Google Gemini (vía LangChain) |
 | Velocidad de prototipado | Muy alta | Media |
 | Control fino del flujo | Limitado a nodos | Total (LCEL, callbacks) |
-| Memoria | Nodo Postgres | Historial en código |
-| RAG | Vector Store node | FAISS + retriever |
+| Memoria | Buffer de ventana (por sesión) | Historial en código |
+| Catálogo | Google Sheets (lookup estructurado) | FAISS + retriever (RAG semántico) |
+| Historial / inventario | Hoja de Google Sheets (append) | — |
+| Notificaciones | Correo Gmail al planificar ruta | — |
 | Integrar A\* | Vía HTTP a la API | Tool nativa en proceso |
 | Versionado / pruebas | Exportar JSON | Git + tests |
 

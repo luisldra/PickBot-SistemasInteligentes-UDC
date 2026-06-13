@@ -1,0 +1,6 @@
+# Dependencias mínimas para desplegar SOLO la API del planificador A* (Nivel 3).
+# La ruta de picking es Python puro (search.py + warehouse.py): no necesita
+# langchain/faiss/matplotlib, así que el build en Render es rápido y liviano.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.0

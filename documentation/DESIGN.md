@@ -13,7 +13,7 @@ uso**. PickBot lo cumple así:
 
 | Nivel | Implementación | Reutiliza del nivel anterior |
 |---|---|---|
-| 1 — N8n | Agente RAG visual sobre el catálogo | — |
+| 1 — N8n + Gemini | Agente visual: catálogo en Sheets + log de historial + web | — |
 | 2 — LangChain | Mismo agente RAG en código + Tools | misma base de conocimiento y rol |
 | 3 — A\* | Tool de planificación de ruta | se invoca desde el agente del Nivel 2 |
 
@@ -27,11 +27,15 @@ SKUs y delega el cálculo de la ruta al algoritmo clásico. Esto evidencia la in
 ## 2. Nivel 3 — Búsqueda informada A\* (el núcleo evaluado)
 
 ### 2.1 Modelado del espacio de estados (`warehouse.py`)
-- **Estado:** una celda transitable `(x, y)` de una cuadrícula 12×8.
-- **Estado inicial:** `DEPOT (0,0)`. **Meta:** ubicación de un producto o `PACKING (11,0)`.
+- **Estado:** una celda transitable `(x, y)` de una cuadrícula 18×12 (6 pasillos, 24 productos).
+- **Estado inicial:** `DEPOT (0,0)`. **Meta:** ubicación de un producto o `PACKING (17,0)`.
 - **Acciones / sucesores:** movimiento 4-conexo (N, S, E, O) con **costo uniforme 1**.
 - **Obstáculos:** las estanterías (`SHELVES`) no son transitables; modelan los pasillos
-  reales de una bodega.
+  reales de una bodega. Además, las **zonas bloqueadas** (`BLOCKED`) representan
+  restricciones operativas temporales (p. ej. un tramo en mantenimiento) y se tratan como
+  muros: la heurística sigue siendo admisible porque un obstáculo solo puede **alargar** el
+  costo real. El escenario por defecto bloquea el corredor inferior entre P3 y P4, lo que
+  obliga a A\* a calcular un desvío no trivial.
 
 > **Justificación:** una cuadrícula es la abstracción estándar y defendible de un almacén
 > con pasillos. El costo uniforme refleja que cada paso entre celdas cuesta lo mismo.
@@ -63,7 +67,7 @@ Se miden las métricas que pide la rúbrica para "Búsqueda Informada":
 - **Costo del camino** y **tiempo de ejecución**.
 
 La **comparativa A\* vs BFS** (`benchmark.py`) evidencia el valor de la heurística: mismo
-costo óptimo, ~40 % menos nodos explorados.
+costo óptimo, ~33 % menos nodos explorados.
 
 ### 2.5 Pedido multi-parada: alcance y honestidad metodológica
 Un pedido con varias paradas es un problema de **ruta (TSP)**, no un único camino. Decisión:
@@ -81,19 +85,29 @@ Un pedido con varias paradas es un problema de **ruta (TSP)**, no un único cami
 
 ## 3. Nivel 2 — Agente LangChain (`agent.py`)
 
-- **LLM:** `ChatOpenAI(temperature=0)` → respuestas deterministas, mejor para una bodega
-  donde se quiere precisión, no creatividad.
-- **RAG con FAISS:** vector store local, sin servicios externos → reproducible y gratis para
-  el notebook. `chunk_size=500, overlap=80` equilibra contexto y precisión de recuperación.
+- **LLM:** `ChatGoogleGenerativeAI(temperature=0)` (Google **Gemini**, el mismo proveedor que
+  el Nivel 1) → respuestas deterministas, mejor para una bodega donde se quiere precisión.
+- **RAG con FAISS:** vector store local con **embeddings de Gemini**
+  (`gemini-embedding-001`) → reproducible para el notebook. `chunk_size=500, overlap=80`
+  equilibra contexto y precisión de recuperación. (En el Nivel 1 el catálogo es un *lookup*
+  de Sheets; aquí se usa RAG semántico, que es la técnica que distingue al Nivel 2.)
 - **Tools:**
   - `buscar_producto` → recuperación semántica del catálogo (consultas en lenguaje natural).
   - `planificar_ruta` → invoca el A\* del Nivel 3. **Es Python puro: funciona sin LLM**, lo
     que permite testear y demostrar el Nivel 3 aunque no haya clave de API.
-- **Agente:** `create_tool_calling_agent` + `AgentExecutor` con razonamiento **ReAct**
-  (Reason+Act): el modelo decide qué herramienta usar. `handle_parsing_errors=True` da
-  robustez ante salidas mal formadas.
+- **Agente:** `create_agent` (LangChain 1.x / LangGraph) con razonamiento **ReAct**
+  (Reason+Act): el modelo decide qué herramienta usar.
+- **Réplica del Nivel 1 en código:** el helper `chat()` registra cada interacción en
+  `data/historial.csv` (equivale a la hoja `Historial`) y `planificar_ruta` emite una
+  notificación al producir una ruta (equivale al correo Gmail). La notificación se dispara
+  **dentro de la Tool**, así que es exacta (solo cuando hay ruta), sin depender de filtros
+  de texto como en N8n.
+- **Reporte fiel de métricas:** el system prompt obliga a citar el valor EXACTO de
+  `mejora_vs_naive_pct` que devuelve la herramienta (sin inventar), y la herramienta incluye
+  el nombre canónico de cada producto (`orden_detallado`) para que el LLM no lo adivine.
 - **Mapa nombre→SKU:** el usuario habla de "monitor", no de "A-1003". `resolver_skus()`
-  traduce y valida, reportando lo no reconocido en vez de fallar en silencio.
+  traduce y valida (sin distinguir acentos ni mayúsculas), reportando lo no reconocido en vez
+  de fallar en silencio.
 
 > **Diseño desacoplado:** la lógica del Nivel 3 vive en `search.py` (sin dependencias de
 > LangChain) y se expone como Tool y como API HTTP (`api.py`). Esto permite probar cada capa
@@ -103,9 +117,20 @@ Un pedido con varias paradas es un problema de **ruta (TSP)**, no un único cami
 
 ## 4. Nivel 1 — Flujo N8n (`workflow/pickbot_n8n.json`)
 
-Replica el patrón mostrado en clase (chat trigger → AI Agent → memoria + vector store) y
-añade una **herramienta HTTP** que llama a `api.py`, integrando A\* también en el flujo
-visual. Así el mismo caso de uso es coherente de extremo a extremo.
+El flujo usa **Google Gemini** como LLM y un patrón webhook → AI Agent (memoria de ventana) →
+**Respond to Webhook**, con dos herramientas: **Google Sheets** para el catálogo y una
+**herramienta HTTP** que llama a `api.py` (integra A\* en el flujo visual). Cada interacción se
+registra en una hoja `Historial`, y una **página web estática** (`docs/`) consume el webhook.
+Tras el historial el flujo se **bifurca**: además de responder a la web, un filtro
+(*Check Route Planned*) deja pasar solo las respuestas que son una ruta de picking y dispara
+una **notificación por Gmail** (*Send Pickup Notification*) al operario. Así el correo se
+envía **únicamente cuando se planifica una ruta**, no en consultas de catálogo o políticas.
+
+> **Decisión de diseño (RAG sí/no):** aquí **no** usamos vector store. El catálogo es una
+> tabla estructurada (24 filas), donde un *lookup* en Google Sheets es **más exacto** que la
+> recuperación semántica por embeddings, además de ser editable y servir de inventario. El RAG
+> se reserva para el Nivel 2 (FAISS sobre el manual completo), donde aporta valor real. Esto
+> demuestra criterio sobre **cuándo** una técnica es la adecuada, no su uso por inercia.
 
 ---
 
@@ -135,7 +160,7 @@ visual. Así el mismo caso de uso es coherente de extremo a extremo.
   (`order=[]`, `total_cost=0`) en lugar de una "ruta fantasma" DEPOT→PACKING.
   Verificado en `tests/test_search.py`.
 - **Sin clave de API:** el Nivel 3 sigue siendo demostrable (Tool pura). El agente completo
-  requiere `OPENAI_API_KEY`.
+  requiere `GOOGLE_API_KEY` (Gemini).
 
-> Todas estas garantías están cubiertas por la suite `tests/` (pytest, 36 casos). Ejecuta
+> Todas estas garantías están cubiertas por la suite `tests/` (pytest, 39 casos). Ejecuta
 > `python -m pytest -v` desde la raíz del proyecto.

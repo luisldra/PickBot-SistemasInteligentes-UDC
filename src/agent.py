@@ -1,25 +1,19 @@
 """
-Agente PickBot en LangChain (Nivel 2 + integración del Nivel 3).
+Agente PickBot en LangChain (con planificación de rutas A*).
 
-Replica el flujo del Nivel 1 (N8n) en código, con el mismo proveedor (Google
-Gemini):
+Replica el flujo de N8n en código, con el mismo proveedor (Google Gemini):
   - LLM:               ChatGoogleGenerativeAI (Gemini, temperatura baja).
   - Embeddings:        GoogleGenerativeAIEmbeddings (para el RAG).
   - Agente:            create_agent (LangChain 1.x / LangGraph), razonamiento ReAct.
   - Tools:
         * buscar_producto -> RAG sobre data/catalogo_bodega.md (FAISS + embeddings).
-        * planificar_ruta -> A* sobre el grid de la bodega (Nivel 3, src/search.py).
-  - Memoria:           historial de chat en memoria (equivalente al buffer del N8n).
+        * planificar_ruta -> A* sobre el grid de la bodega (src/search.py).
   - Historial:         cada interacción se registra en data/historial.csv
                        (equivalente a la hoja 'Historial' de Google Sheets).
   - Notificación:      al planificar una ruta se emite una notificación
                        (equivalente al correo Gmail del N8n). Aquí, por ser
                        reproducible y sin credenciales, se imprime y se anexa a
                        data/notificaciones.log.
-
-Requisitos: definir GOOGLE_API_KEY en el entorno (o en un archivo .env).
-La tool planificar_ruta funciona sin LLM (es Python puro), por lo que el Nivel 3
-es demostrable aunque no haya clave de API.
 """
 from __future__ import annotations
 import os
@@ -27,6 +21,12 @@ import csv
 import json
 import unicodedata
 from datetime import datetime
+
+try:
+    from dotenv import load_dotenv, find_dotenv
+    load_dotenv(find_dotenv())
+except ImportError:
+    pass
 
 from search import route_pedido, astar
 from warehouse import PRODUCT_LOCATIONS, PASILLO_POR_X
@@ -199,7 +199,7 @@ def notificar_ruta(resumen: str, log_path: str = NOTIF_LOG) -> str:
 
 
 # ---------------------------------------------------------------------------
-# TOOL (Nivel 3): planificador de ruta con A*  -- no requiere LLM
+# TOOL: planificador de ruta con A*  -- no requiere LLM
 # ---------------------------------------------------------------------------
 def planificar_ruta_impl(items: list[str]) -> str:
     """Calcula la ruta óptima de picking (A*) para un pedido y la compara
@@ -317,7 +317,7 @@ def chat(executor, mensaje: str, session_id: str = "local",
 
 
 if __name__ == "__main__":
-    # Demo sin LLM: la tool del Nivel 3 funciona sola.
+    # Demo sin LLM: la tool de ruta funciona sola.
     print("Demo planificar_ruta (sin LLM):")
     print(planificar_ruta_impl(["monitor", "vajilla ceramica", "leche", "hub usb"]))
 

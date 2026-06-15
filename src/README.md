@@ -5,8 +5,8 @@ Esta guía explica **el código** de PickBot para que puedas entenderlo y, sobre
 [README raíz](../README.md) (visión general del proyecto) y a
 [documentation/DESIGN.md](../documentation/DESIGN.md) (justificación de las decisiones de diseño).
 
-> Recordatorio de niveles: **N1** = flujo N8n (RAG visual), **N2** = agente LangChain,
-> **N3** = búsqueda informada A\*. Los tres comparten el mismo caso de uso (una bodega).
+> Recordatorio: **N1** = flujo N8n (RAG visual), **N2** = agente LangChain. La **planificación
+> de rutas (A\*)** es una funcionalidad integrada en ambos. Mismo caso de uso (una bodega).
 
 ---
 
@@ -14,12 +14,12 @@ Esta guía explica **el código** de PickBot para que puedas entenderlo y, sobre
 
 | Módulo | Qué hace | Funciones / clases clave | Nivel |
 |---|---|---|---|
-| [warehouse.py](warehouse.py) | Modela el **espacio de estados**: la bodega como cuadrícula 18×12 con estanterías (obstáculos), **zonas bloqueadas** (restricciones operativas) y puntos logísticos. Define la heurística. | `Warehouse` (`in_bounds`, `passable`, `neighbors`, `cost`), `manhattan()`, constantes `WIDTH/HEIGHT`, `SHELVES`, `BLOCKED`, `DEPOT`, `PACKING`, `PRODUCT_LOCATIONS` | N3 |
-| [search.py](search.py) | Algoritmos de búsqueda y construcción de la ruta de un pedido. | `astar()`, `bfs()`, `route_pedido()`, dataclasses `SearchResult` y `RouteResult`, `_reconstruct()` | N3 |
-| [agent.py](agent.py) | Agente LangChain con RAG + razonamiento ReAct. Expone A\* como **Tool**. | `build_agent()`, `planificar_ruta_impl()`, `resolver_skus()`, `_reconocido()`, mapa `NOMBRE_A_SKU` | N2 (+ integra N3) |
-| [api.py](api.py) | Micro-API HTTP (FastAPI) que expone el planificador A\* para que N8n lo consuma. | `app`, `planificar_ruta()` (POST), `health()` (GET), modelo `Pedido` | N1 ↔ N3 |
-| [visualize.py](visualize.py) | Genera figuras PNG del plano, la ruta y la comparativa A\* vs BFS. | `plot_route()`, `plot_astar_vs_bfs()`, `_draw_grid()` | N3 (evidencia) |
-| [benchmark.py](benchmark.py) | Imprime en Markdown las tablas de métricas para la diapositiva 11. | `tabla_astar_vs_bfs()`, `tabla_ruta()` | N3 (evidencia) |
+| [warehouse.py](warehouse.py) | Modela el **espacio de estados**: la bodega como cuadrícula 18×12 con estanterías (obstáculos), **zonas bloqueadas** (restricciones operativas) y puntos logísticos. Define la heurística. | `Warehouse` (`in_bounds`, `passable`, `neighbors`, `cost`), `manhattan()`, constantes `WIDTH/HEIGHT`, `SHELVES`, `BLOCKED`, `DEPOT`, `PACKING`, `PRODUCT_LOCATIONS` | rutas |
+| [search.py](search.py) | Algoritmos de búsqueda y construcción de la ruta de un pedido. | `astar()`, `bfs()`, `route_pedido()`, dataclasses `SearchResult` y `RouteResult`, `_reconstruct()` | rutas |
+| [agent.py](agent.py) | Agente LangChain con RAG + razonamiento ReAct. Expone A\* como **Tool**. | `build_agent()`, `planificar_ruta_impl()`, `resolver_skus()`, `_reconocido()`, mapa `NOMBRE_A_SKU` | N2 |
+| [api.py](api.py) | Micro-API HTTP (FastAPI) que expone el planificador A\* para que N8n lo consuma. | `app`, `planificar_ruta()` (POST), `health()` (GET), modelo `Pedido` | N1 ↔ rutas |
+| [visualize.py](visualize.py) | Genera figuras PNG del plano, la ruta y la comparativa A\* vs BFS. | `plot_route()`, `plot_astar_vs_bfs()`, `_draw_grid()` | rutas |
+| [benchmark.py](benchmark.py) | Imprime en Markdown las tablas de métricas (A\* vs BFS, ruta optimizada vs naive). | `tabla_astar_vs_bfs()`, `tabla_ruta()` | rutas |
 
 ---
 
@@ -48,7 +48,7 @@ indirectamente.
 
 Lecturas clave de esta gráfica:
 
-- La **lógica de A\* (N3) no depende de LangChain**. `search.py` solo importa de
+- La **lógica de A\* no depende de LangChain**. `search.py` solo importa de
   `warehouse.py`. Por eso se puede testear y demostrar sin clave de API.
 - `agent.py` importa `route_pedido` y `astar` de `search.py` y los envuelve en una Tool.
 - `api.py` reutiliza `planificar_ruta_impl` de `agent.py` (la misma función que usa la Tool),
@@ -106,7 +106,7 @@ docstring de `manhattan()` en [warehouse.py](warehouse.py).
 
 ### 3.4 Métricas — `SearchResult`
 
-Tanto `astar()` como `bfs()` devuelven un `SearchResult` con las métricas que pide la rúbrica:
+Tanto `astar()` como `bfs()` devuelven un `SearchResult` con las métricas habituales de búsqueda:
 `cost`, `nodes_expanded` (sacados de la frontera), `nodes_generated`, `max_frontier`
 (memoria) y `elapsed_ms`. El método `.summary()` las imprime en una línea.
 
@@ -130,7 +130,7 @@ Un pedido con varias paradas es un problema de **ruta (tipo TSP)**, no un único
 
 ## 4. Cómo `agent.py` integra A\* como Tool de LangChain
 
-El flujo de integración N2 ↔ N3 es:
+El flujo de integración del agente con la planificación de rutas (A\*) es:
 
 1. El LLM recibe lenguaje natural ("arma un pedido con un monitor, una copa y leche").
 2. Decide llamar a la Tool `planificar_ruta`, definida dentro de `build_agent()` con el
@@ -153,13 +153,13 @@ La otra Tool, `buscar_producto`, es el **RAG**: indexa `data/catalogo_bodega.md`
 
 > Punto fino que vale oro en la sustentación: LangChain se importa **de forma perezosa**
 > dentro de `build_agent()`. Por eso `planificar_ruta_impl` (y sus tests) funcionan **sin
-> tener LangChain ni clave de API instalados**. Esto desacopla el Nivel 3 del Nivel 2.
+> tener LangChain ni clave de API instalados**. Esto desacopla el algoritmo de rutas del agente.
 
 ---
 
 ## 5. Cómo ejecutar cada módulo
 
-Activa el entorno virtual primero (los algoritmos del N3 no requieren clave):
+Activa el entorno virtual primero (los algoritmos de ruta no requieren clave):
 
 ```bash
 source .venv/bin/activate          # desde la raíz del proyecto
@@ -193,4 +193,4 @@ cd src
 | ¿Qué pasa con productos repetidos o inválidos? | Se deduplican; los inválidos se reportan en `no_reconocidos`. | `resolver_skus()` y `_reconocido()` ([agent.py](agent.py)) |
 | ¿Qué pasa con un pedido vacío o todo-inválido? | Devuelve `RouteResult` vacío, sin "ruta fantasma" DEPOT→PACKING. | guarda al inicio de `route_pedido()` ([search.py](search.py)) |
 | ¿Cómo usa N8n tu algoritmo? | Por HTTP, vía el endpoint `POST /planificar_ruta`. | [api.py](api.py) |
-| ¿Funciona sin clave de API? | Sí, todo el Nivel 3 (importación perezosa de LangChain). | `build_agent()` ([agent.py](agent.py)) |
+| ¿Funciona sin clave de API? | Sí, toda la planificación de rutas (importación perezosa de LangChain). | `build_agent()` ([agent.py](agent.py)) |

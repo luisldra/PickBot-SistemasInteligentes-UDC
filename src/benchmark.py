@@ -46,7 +46,7 @@ def tabla_ruta() -> str:
             f"|---|---|---|---|---|\n"
             f"| Naive (Nivel 2) | {naive.order} | {naive.total_cost:.0f} | "
             f"{naive.total_nodes_expanded} | {naive.total_ms:.3f} |\n"
-            f"| A* + nearest (Nivel 3) | {opt.order} | {opt.total_cost:.0f} | "
+            f"| A* + nearest | {opt.order} | {opt.total_cost:.0f} | "
             f"{opt.total_nodes_expanded} | {opt.total_ms:.3f} |\n\n"
             f"**Mejora de distancia vs Nivel 2: {mejora:.1f}%**")
 

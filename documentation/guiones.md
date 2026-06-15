@@ -19,11 +19,11 @@
    Notification`); y que en una consulta normal NO se envía.
 8. **(7:00) Cierre:** mencionar el JSON exportado y métricas (nodos, tiempo, éxito).
 
-## B. Guion del video LangChain (Nivel 2 + 3) — 4 a 10 min
+## B. Guion del video LangChain (Nivel 2) — 4 a 10 min
 1. **Intro y arquitectura** (LLM Gemini, system prompt, Tools, `create_agent`, RAG/FAISS).
 2. **Correr el notebook** `PickBot.ipynb` celda por celda.
 3. **RAG en acción:** consulta de catálogo; mostrar `verbose=True` y la cadena ReAct.
-4. **Tool A\* (Nivel 3):** planificar una ruta; mostrar el JSON con orden óptimo y mejora.
+4. **Tool A\* (planificación de rutas):** planificar una ruta; mostrar el JSON con orden óptimo y mejora.
 5. **Métricas:** ejecutar `benchmark.py` y mostrar las dos tablas + las figuras.
 6. **Cierre:** comparativa N8n vs LangChain y mejora futura.
 
@@ -33,8 +33,8 @@
 - **Integrante A — N8n (Nivel 1):** webhook, AI Agent (Gemini), catálogo en Sheets,
   historial, notificación por Gmail al planificar ruta, y la web; demo del flujo.
 - **Integrante B — LangChain (Nivel 2):** Gemini, system prompt, Tools, `create_agent`, RAG/FAISS, historial + notificación.
-- **Integrante C — A\* (Nivel 3):** espacio de estados, heurística Manhattan (por qué es
-  admisible), A\* vs BFS, métricas y figuras.
+- **Integrante C — Planificación de rutas (A\*):** espacio de estados, heurística Manhattan
+  (por qué es admisible), A\* vs BFS, métricas y figuras.
 - **Demo en vivo (5 min):** usar un **pedido NUEVO** (distinto al del video), por ejemplo
   `["teclado", "vajilla cerámica", "hub usb", "yogurt"]`, y mostrar la ruta resultante.
 

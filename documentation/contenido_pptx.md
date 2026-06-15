@@ -107,7 +107,7 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 
 ---
 
-## Diapositiva 10 — Técnica SI1: Diseño (A\*)  *(Nivel 3 = 5.0)*
+## Diapositiva 10 — Planificación de rutas: Diseño (A\*)
 - **Selección justificada:** la ruta de picking es un problema de **camino de costo mínimo
   en un grafo**; A\* es óptimo y eficiente con una heurística admisible → ideal frente a
   búsqueda ciega.
@@ -122,7 +122,7 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 
 ---
 
-## Diapositiva 11 — Técnica SI1: Resultados y Análisis  *(Nivel 3 = 5.0)*
+## Diapositiva 11 — Planificación de rutas: Resultados y Análisis
 
 **Métrica 1 — A\* (informada) vs BFS (ciega):** *(salida real de `benchmark.py`)*
 
@@ -141,10 +141,10 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 
 | Estrategia | Costo (pasos) | Nodos A* |
 |---|---|---|
-| Naive (Nivel 2) | 73 | 158 |
-| A\* + nearest (Nivel 3) | 53 | 85 |
+| Naive (orden de entrada) | 73 | 158 |
+| A\* + nearest | 53 | 85 |
 
-→ **Mejora de distancia ≈ 27.4 %** frente al Nivel 2.
+→ **Mejora de distancia ≈ 27.4 %** frente a la ruta sin optimizar.
 
 - **Visualización:** insertar `assets/ruta_pedido.png` y `assets/astar_vs_bfs.png`.
 - **Análisis crítico:** A\* se integra como Tool del agente; el LLM traduce lenguaje natural
@@ -158,6 +158,6 @@ heurística admisible**, evaluada con métricas cuantitativas estándar.
 ## Diapositiva 12 — Conclusiones
 - **Nivel 1:** el flujo N8n resuelve el caso con RAG en minutos (prototipo visual).
 - **Nivel 2:** LangChain replica y **supera** el caso añadiendo la Tool de ruta y control fino.
-- **Nivel 3:** A\* reduce ~33 % los nodos vs BFS y ~27 % la distancia vs la ruta naive.
+- **Rutas (A\*):** reduce ~33 % los nodos vs BFS y ~27 % la distancia vs la ruta sin optimizar.
 - **Aprendizajes:** integración LLM ↔ algoritmo clásico; importancia de heurísticas admisibles.
 - **Trabajo futuro:** metaheurística para el TSP completo; despliegue de la API; dataset real.

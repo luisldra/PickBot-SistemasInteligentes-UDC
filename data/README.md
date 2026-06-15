@@ -2,11 +2,11 @@
 
 Esta carpeta contiene la **base de conocimiento** del asistente: el archivo
 [`catalogo_bodega.md`](catalogo_bodega.md). Alimenta el **RAG (FAISS)** del Nivel 2 y es la
-fuente de verdad de las ubicaciones que usa el algoritmo A\* del Nivel 3. En el **Nivel 1**
+fuente de verdad de las ubicaciones que usa el algoritmo A\* de rutas. En el **Nivel 1**
 el catálogo se gestiona como **hoja de Google Sheets** (ver
 [`workflow/catalogo_seed.csv`](../workflow/catalogo_seed.csv)).
 
-> Ver también: [Nivel 1 (N8n)](../workflow/README.md) · [Niveles 2/3 (notebook)](../notebook/README.md).
+> Ver también: [Nivel 1 (N8n)](../workflow/README.md) · [Nivel 2 (notebook)](../notebook/README.md).
 
 ---
 
@@ -50,11 +50,11 @@ sobre el manual completo. Detalles en [`notebook/README.md`](../notebook/README.
 
 ---
 
-## 3. Coherencia con el código del Nivel 3
+## 3. Coherencia con el código de planificación de rutas
 
 Las **ubicaciones del catálogo coinciden exactamente** con las constantes de
 [`src/warehouse.py`](../src/warehouse.py). Esto es lo que mantiene consistente el caso de uso
-entre los tres niveles:
+entre los niveles:
 
 | Concepto en el catálogo | Constante en `warehouse.py` |
 |---|---|

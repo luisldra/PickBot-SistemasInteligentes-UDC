@@ -1,4 +1,4 @@
-# Blueprint de Render para desplegar la API del planificador A* (Nivel 3).
+# Blueprint de Render para desplegar la API del planificador de ruta A*.
 # Da una URL pública FIJA que reemplaza al túnel (ngrok/cloudflared).
 # En n8n, el nodo "Planificar Ruta (HTTP Tool)" apuntará a:
 #   https://<nombre>.onrender.com/planificar_ruta

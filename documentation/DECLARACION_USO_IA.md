@@ -17,7 +17,7 @@ dos frentes principales:
 1. **Redacción de la documentación** del repositorio.
 2. **Concretar y ordenar decisiones** de diseño que el equipo ya había discutido.
 
-El **código** (Python de los Niveles 2 y 3) y los **flujos** (el flujo de N8n del Nivel 1)
+El **código** (Python del Nivel 2 y la planificación de rutas) y los **flujos** (el flujo de N8n del Nivel 1)
 fueron **desarrollados por los integrantes del grupo**, usando la IA para **resolver dudas
 puntuales y depurar errores** cuando surgían, no para producir el trabajo de forma autónoma.
 
@@ -46,7 +46,7 @@ puntuales y depurar errores** cuando surgían, no para producir el trabajo de fo
 ## 3. En qué NO se delegó a la IA
 
 - El **diseño del caso de uso** (la bodega, el catálogo, las reglas operativas) y la
-  **decisión de los tres niveles** fueron del equipo.
+  **decisión de los niveles** fueron del equipo.
 - La **implementación y prueba** del código y de los flujos la realizó el grupo: escribir y
   ejecutar el flujo de N8n, conectar credenciales (Gemini, Google Sheets, Gmail), montar la
   hoja de inventario/historial, correr el agente de LangChain y validar los resultados.
@@ -57,13 +57,13 @@ puntuales y depurar errores** cuando surgían, no para producir el trabajo de fo
 
 ## 4. Trabajo realizado por el equipo
 
-- **Niveles 2 y 3 (Python):** modelado del espacio de estados, A\* y BFS, métricas, el agente
+- **Nivel 2 + planificación de rutas (Python):** modelado del espacio de estados, A\* y BFS, métricas, el agente
   LangChain con RAG y herramientas, y la batería de pruebas con `pytest`.
 - **Nivel 1 (N8n):** construcción del flujo visual (webhook → agente Gemini → catálogo en
   Google Sheets → historial → notificación por correo), conexión de credenciales y pruebas
   de extremo a extremo.
 - **Web e integración:** la página estática que consume el *webhook*, y la verificación de que
-  los tres niveles comparten el mismo caso de uso de forma coherente.
+  ambos niveles comparten el mismo caso de uso de forma coherente.
 
 ---
 
@@ -71,7 +71,7 @@ puntuales y depurar errores** cuando surgían, no para producir el trabajo de fo
 
 Cualquier afirmación de este repositorio es comprobable:
 
-- Las **pruebas automáticas** (`python -m pytest -v`) validan la correctitud del Nivel 3 y de
+- Las **pruebas automáticas** (`python -m pytest -v`) validan la correctitud de la planificación de rutas y de
   las funciones puras del agente, sin necesidad de claves de API.
 - Las **métricas** (A\* vs BFS, ruta optimizada vs naive) se regeneran con `benchmark.py` y
   `visualize.py`.

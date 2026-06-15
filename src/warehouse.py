@@ -1,5 +1,5 @@
 """
-Modelo del espacio de estados de la bodega (Nivel 3 - Sistemas Inteligentes 1).
+Modelo del espacio de estados de la bodega (para la planificación de rutas A*).
 
 La bodega es una cuadrícula (grid) donde:
   - Las celdas transitables (pasillos) son estados.

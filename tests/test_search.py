@@ -1,4 +1,4 @@
-"""Tests de los algoritmos de búsqueda (Nivel 3).
+"""Tests de los algoritmos de búsqueda (planificación de rutas).
 
 Cobertura:
   A. A* correcto y óptimo (costo == BFS, camino válido).

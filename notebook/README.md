@@ -1,9 +1,10 @@
-# Niveles 2 y 3 — Notebook PickBot
+# Nivel 2 — Notebook PickBot
 
-Esta carpeta contiene el **notebook entregable** que documenta los Niveles 2 y 3:
+Esta carpeta contiene el **notebook entregable** que documenta el Nivel 2 y la planificación
+de rutas:
 
 - **Nivel 2 (LangChain):** agente conversacional con RAG sobre el catálogo + Tools.
-- **Nivel 3 (Técnica SI1):** búsqueda informada **A\*** integrada como Tool del agente, con
+- **Planificación de rutas:** búsqueda informada **A\*** integrada como Tool del agente, con
   métricas y comparativa frente a la búsqueda ciega (BFS).
 
 Archivo principal: [`PickBot.ipynb`](PickBot.ipynb).
@@ -22,7 +23,7 @@ El notebook está organizado en cuatro secciones:
 - **Código:** añade `../src` al `sys.path` para importar los módulos del proyecto y deja
   comentada la línea para definir `GOOGLE_API_KEY` (o usar un `.env`).
 
-### 1. Nivel 3 — Espacio de estados y algoritmos de búsqueda (corre sin clave)
+### 1. Planificación de rutas — Espacio de estados y algoritmos de búsqueda (corre sin clave)
 - **Código:** importa `Warehouse, DEPOT, PACKING, PRODUCT_LOCATIONS` y `astar, bfs,
   route_pedido`; calcula un tramo `DEPOT → D-4003` con **A\*** y con **BFS**, e imprime el
   `summary()` de cada uno para compararlos.
@@ -36,7 +37,7 @@ El notebook está organizado en cuatro secciones:
 
 ### 2. Nivel 2 — Agente LangChain (RAG + Tools, Google Gemini)
 - **Código (Tool A\* sin LLM):** importa `planificar_ruta_impl` y lo ejecuta directamente
-  con un pedido por nombres. Demuestra que la herramienta del Nivel 3 **funciona sin clave**.
+  con un pedido por nombres. Demuestra que la herramienta de ruta **funciona sin clave**.
 - **Código (agente completo):** llama a `build_agent(...)` (Gemini + `create_agent`) y usa el
   helper `chat()` de `agent.py`, que mantiene `chat_history` **y registra cada interacción en
   `data/historial.csv`**; hace una consulta de catálogo (ubicación del monitor + horario) →
@@ -87,7 +88,7 @@ o descomenta la línea correspondiente en la celda de la Sección 0 (o usa un ar
 | Sección 2 — `build_agent` / `chat(...)` (agente completo) | **Sí** |
 | Sección 2.1 — consulta ReAct con la Tool | **Sí** |
 
-Es decir, todo el **Nivel 3** (algoritmos, métricas, figuras y la Tool de ruta) es
+Es decir, toda la **planificación de rutas** (algoritmos, métricas, figuras y la Tool de ruta) es
 demostrable aunque no tengas clave; solo el **agente conversacional completo** del Nivel 2
 la necesita.
 
@@ -102,7 +103,7 @@ Para el video de LangChain (4–10 min, ver guion B en
    apoyándote en [`src/agent.py`](../src/agent.py).
 2. **RAG en acción:** ejecuta la celda de la consulta de catálogo (monitor + horario) y
    muestra la salida (recuperación semántica del catálogo).
-3. **Tool A\* (Nivel 3):** ejecuta la celda 2.1 (pedido + ruta óptima) y muestra el JSON con
+3. **Tool A\* (ruta):** ejecuta la celda 2.1 (pedido + ruta óptima) y muestra el JSON con
    el orden óptimo y la mejora.
 4. **Métricas y figuras:** muestra las tablas de la Sección 1.1 y las imágenes de la 1.2.
 5. **Cierre:** comparativa N8n vs LangChain y mejora futura (ver [README raíz](../README.md)

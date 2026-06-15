@@ -1,7 +1,7 @@
 # Suite de pruebas de PickBot (`tests/`)
 
-Pruebas automatizadas con **pytest**. La suite valida la correctitud del Nivel 3 (A\*,
-heurística, rutas) y de las funciones puras del agente (Nivel 2). Es complementaria al
+Pruebas automatizadas con **pytest**. La suite valida la correctitud de la planificación de
+rutas (A\*, heurística, rutas) y de las funciones puras del agente (Nivel 2). Es complementaria al
 [README de src/](../src/README.md) y a [documentation/DESIGN.md](../documentation/DESIGN.md).
 
 Total: **44 casos** (algunos parametrizados sobre 6 pares origen-destino).
@@ -26,7 +26,7 @@ No requiere clave de API (ni Gemini ni otra): los tests cubren solo la lógica d
 
 ## 2. Qué cubre cada archivo
 
-### [test_search.py](test_search.py) — algoritmos de búsqueda (Nivel 3)
+### [test_search.py](test_search.py) — algoritmos de búsqueda (planificación de rutas)
 
 | Test | Qué verifica |
 |---|---|

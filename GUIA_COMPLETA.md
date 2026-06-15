@@ -35,8 +35,8 @@
 2. **Calcula la ruta más corta** para que un operario recoja los productos de un pedido,
    caminando por los pasillos sin chocar con las estanterías.
 
-Lo construimos de **tres formas distintas y cada vez más avanzadas**, porque así lo pide la
-materia. Es el mismo asistente, mostrado con tres tecnologías.
+Lo construimos de **dos formas** (un flujo visual y código), porque así lo pide la materia. Es
+el mismo asistente, con una **funcionalidad de planificación de rutas** integrada en ambas.
 
 ---
 
@@ -49,13 +49,13 @@ El trabajo final de **Sistemas Inteligentes 1** (Universidad de Caldas) se eval�
 |---|---|---|---|
 | **1 (obligatorio)** | Un flujo de automatización en **N8n** + video + archivo JSON | 0.0 a 3.5 | 3.5 |
 | **2 (opcional)** | El mismo caso programado en **LangChain** (Python) + video | hasta +1.0 | 4.5 |
-| **3 (opcional)** | Una **técnica del curso** (búsqueda, juegos, aprendizaje, etc.) integrada | hasta +0.5 | 5.0 |
 
 Además se entrega una **plantilla PowerPoint de 12 diapositivas** y un **repositorio de
 código** (esto que estás viendo). En la sustentación hay 10 min de exposición, 5 de demo en
 vivo y 5 de preguntas **individuales** (cada integrante debe saber explicar su parte).
 
-**Nuestra meta:** llegar a **5.0**, es decir, hacer los tres niveles.
+**Nuestra meta:** hacer los **Niveles 1 y 2** (hasta **4.5**). La planificación de rutas con A\*
+se incluye como **funcionalidad del asistente**, no como un nivel/técnica evaluado aparte.
 
 > La regla oficial completa está en el documento del profesor (`Fwd Trabajo Final.../propuesta_evaluacion_SI1_UCaldas.docx`).
 
@@ -149,7 +149,7 @@ conversación, puede pedir la ruta, **registra cada interacción en una hoja de 
   es una ruta de picking y, en ese caso, envía un correo al operario con el recorrido. En
   consultas normales (catálogo, horarios) no se manda nada. Así el operario recibe la orden de
   preparación sin tener que estar mirando el chat.
-- **Una herramienta HTTP** que llama a nuestra calculadora de rutas (Nivel 3, API en Render):
+- **Una herramienta HTTP** que llama a nuestra calculadora de rutas (API en Render):
   así el flujo visual también planifica recorridos.
 - **Webhook + página web:** usamos un webhook (no el chat por defecto de N8n) para tener una
   **interfaz propia** que controlamos nosotros.
@@ -172,7 +172,7 @@ total** y permite **pruebas automáticas**.
   distingue al Nivel 2; en el Nivel 1 el catálogo era un lookup de Sheets).
 - **Dos herramientas**: "buscar_producto" (consulta el catálogo) y "planificar_ruta" (calcula
   el recorrido). La de rutas es **Python puro**: funciona aunque no haya clave de IA, lo que
-  permite probar y demostrar el Nivel 3 sin depender de internet.
+  permite probar y demostrar la planificación de rutas sin depender de internet.
 - **Replica el Nivel 1 en código**: cada interacción se guarda en `data/historial.csv`
   (como la hoja `Historial`) y al planificar una ruta se emite una **notificación** (como el
   correo). La notificación se dispara **dentro de la herramienta**, así que es exacta.
@@ -185,11 +185,12 @@ total** y permite **pruebas automáticas**.
 (la demostración celda por celda), [src/api.py](src/api.py) (lo publica como servicio web).
 Más detalle en [src/README.md](src/README.md) y [notebook/README.md](notebook/README.md).
 
-### Etapa / Nivel 3 — La técnica del curso: búsqueda informada A\*
-**Qué mostramos:** que dentro del asistente vive un **algoritmo clásico de IA** que encuentra
-el camino más corto, y lo **medimos** para demostrar que es mejor que buscar a ciegas.
+### Funcionalidad transversal — Planificación de rutas con A\*
+**Qué mostramos:** que dentro del asistente (en sus dos niveles) vive un **algoritmo clásico**
+que encuentra el camino más corto, y lo **medimos** para demostrar que es mejor que buscar a
+ciegas. Está integrado como herramienta del agente, no es un nivel aparte.
 
-**Decisiones y porqués (esta es la parte más evaluada):**
+**Decisiones y porqués:**
 - **Modelamos la bodega como una cuadrícula 18×12** con 6 pasillos y 24 productos. Las
   estanterías son "muros" y los pasillos son por donde se camina. Añadimos además **zonas
   bloqueadas** (un tramo en mantenimiento) como restricción operativa, que obligan al
@@ -225,14 +226,14 @@ proyecto/
 │
 ├── src/                  ← TODO el código
 │   ├── warehouse.py         (el plano de la bodega: dónde hay muros y productos)
-│   ├── search.py            (A* y BFS: calcular caminos)   ← Nivel 3
+│   ├── search.py            (A* y BFS: calcular caminos)   ← rutas
 │   ├── agent.py             (el asistente con IA y herramientas)  ← Nivel 2
 │   ├── api.py               (publica la calculadora de rutas como servicio web)
 │   ├── visualize.py         (dibuja el plano y la ruta en imágenes)
 │   └── benchmark.py         (mide y arma las tablas de resultados)
 │
 ├── tests/                ← pruebas automáticas que confirman que todo está bien
-├── notebook/             ← demostración ejecutable paso a paso (Niveles 2 y 3)
+├── notebook/             ← demostración ejecutable paso a paso (Nivel 2)
 │   └── PickBot.ipynb
 ├── workflow/             ← el flujo de N8n para importar  ← Nivel 1
 │   ├── pickbot_n8n.json     (flujo Gemini + Google Sheets)
@@ -267,7 +268,7 @@ pip install -r requirements.txt
 ```
 > `source .venv/bin/activate` hay que repetirlo cada vez que abras una terminal nueva.
 
-**Paso 3 — Ver la parte de IA clásica (Nivel 3) funcionando, SIN necesidad de claves:**
+**Paso 3 — Ver la planificación de rutas (A\*) funcionando, SIN necesidad de claves:**
 ```bash
 cd src
 python search.py        # muestra un camino y lo compara con la búsqueda ciega
@@ -301,7 +302,7 @@ uvicorn api:app --port 8000
 En la sustentación (exposición + demo en vivo + preguntas) hay que evidenciar:
 
 1. **Que el asistente responde** preguntas del catálogo (Nivel 1 y 2).
-2. **Que planifica rutas** y las **dibuja** (Nivel 3).
+2. **Que planifica rutas** y las **dibuja**.
 3. **Las métricas**: tabla A\* vs BFS (menos nodos, mismo óptimo) y mejora de la ruta.
 4. **Una demo en vivo con un pedido NUEVO** (distinto al de los videos). Ejemplo sugerido:
    `["teclado", "vajilla cerámica", "hub usb", "yogurt"]`.
@@ -384,6 +385,6 @@ El código y la documentación están listos. Lo que depende del grupo:
 5. **Ensayar la sustentación**: cada integrante dueño de su parte, y preparar la demo en vivo
    con un pedido nuevo.
 
-> Con esto se cubren los tres niveles y se apunta a la nota máxima (5.0). Para subir aún más el
-> nivel técnico, la mejora futura sugerida es implementar una **metaheurística** (Algoritmo
-> Genético o PSO) para el orden de las paradas (ver receta 10.4).
+> Con esto se cubren los Niveles 1 y 2 (hasta 4.5), con la planificación de rutas como
+> funcionalidad integrada. Mejora futura sugerida: una **metaheurística** (Algoritmo Genético
+> o PSO) para el orden de las paradas (ver receta 10.4).

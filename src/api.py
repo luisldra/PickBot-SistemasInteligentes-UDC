@@ -1,5 +1,5 @@
 """
-Micro-API para exponer el planificador de ruta A* (Nivel 3) como endpoint HTTP.
+Micro-API para exponer el planificador de ruta A* como endpoint HTTP.
 Permite que el flujo N8n (Nivel 1) y cualquier cliente invoquen la técnica SI1.
 
 Ejecutar:  uvicorn api:app --port 8000   (desde la carpeta src/)

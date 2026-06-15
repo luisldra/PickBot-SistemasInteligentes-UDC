@@ -1,12 +1,12 @@
 """
-Algoritmos de búsqueda para el Nivel 3 (Sistemas Inteligentes 1).
+Algoritmos de búsqueda para la planificación de rutas del asistente.
 
 Se implementan:
   - A*  (búsqueda informada, heurística Manhattan admisible)
-  - BFS (búsqueda ciega / no informada, para la comparativa exigida por la rúbrica)
+  - BFS (búsqueda ciega / no informada, para comparar contra A*)
 
-Ambos devuelven un objeto SearchResult con las MÉTRICAS que pide la propuesta:
-nodos explorados, costo del camino y tiempo de ejecución.
+Ambos devuelven un objeto SearchResult con métricas: nodos explorados, costo del
+camino y tiempo de ejecución.
 
 Para un pedido con varias paradas, route_pedido() encadena tramos punto-a-punto
 (DEPOT -> productos en orden nearest-neighbor -> PACKING) usando A* en cada tramo.

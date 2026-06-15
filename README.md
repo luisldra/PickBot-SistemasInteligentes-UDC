@@ -6,13 +6,14 @@ PickBot es un asistente para una bodega de logística que (1) responde preguntas
 catálogo y las políticas mediante **RAG** y (2) **planifica la ruta óptima de picking**
 de un pedido usando el algoritmo de búsqueda informada **A\***.
 
-El proyecto se desarrolla en tres niveles acumulativos sobre el **mismo caso de uso**:
+El proyecto se entrega en dos implementaciones del **mismo caso de uso**. La
+**planificación de rutas (A\*)** es una funcionalidad integrada en ambas (como herramienta del
+agente):
 
 | Nivel | Tecnología | Qué hace | Carpeta |
 |---|---|---|---|
 | **1** | N8n + Gemini | Agente visual (webhook → AI Agent → catálogo en Google Sheets) con **log de historial** y **aviso por Gmail** al planificar ruta; lo consume una **web estática** | [`workflow/`](workflow/), [`docs/`](docs/) |
 | **2** | LangChain | Mismo agente en Python con Tools, RAG (FAISS) y razonamiento ReAct | [`src/agent.py`](src/agent.py), [`notebook/`](notebook/) |
-| **3** | Búsqueda A\* | Planificador de ruta integrado como Tool del agente | [`src/search.py`](src/search.py) |
 
 ## Arquitectura
 
@@ -28,7 +29,7 @@ Usuario (chat)
        │ Tool: planificar_ruta
        ▼
 ┌──────────────────────────┐
-│  A*  (Nivel 3)           │  grid 18×12, heurística Manhattan admisible
+│  A* (planificación ruta) │  grid 18×12, heurística Manhattan admisible
 │  src/search.py + api.py  │  → orden óptimo, costo, métricas
 └──────────────────────────┘
 ```
@@ -40,13 +41,13 @@ proyecto/
 ├── data/catalogo_bodega.md     # base de conocimiento del RAG
 ├── src/
 │   ├── warehouse.py            # espacio de estados (grid, obstáculos, heurística)
-│   ├── search.py               # A*, BFS y ruta de pedido (Nivel 3)
+│   ├── search.py               # A*, BFS y ruta de pedido (planificación de rutas)
 │   ├── visualize.py            # figuras del plano y la ruta
 │   ├── benchmark.py            # tablas de métricas (A* vs BFS, ruta opt vs naive)
 │   ├── agent.py                # agente LangChain (Nivel 2) + Tools
 │   └── api.py                  # endpoint HTTP del planificador (lo usa N8n)
 ├── tests/                      # suite pytest (A*, heurística, rutas, agente)
-├── notebook/PickBot.ipynb      # notebook entregable (Niveles 2 y 3)
+├── notebook/PickBot.ipynb      # notebook entregable (Nivel 2)
 ├── workflow/
 │   ├── pickbot_n8n.json        # flujo N8n importable (Nivel 1, Gemini + Sheets)
 │   └── catalogo_seed.csv       # 24 productos para sembrar la hoja Catalogo
@@ -68,7 +69,7 @@ export GOOGLE_API_KEY="AIza..."         # Gemini (LLM y embeddings) — Google A
 # Pruebas (no requieren clave): 44 tests de A*, heurística, rutas y agente
 pip install pytest && python -m pytest -v
 
-# Nivel 3 (sin clave): algoritmos y métricas
+# Planificación de rutas (sin clave): algoritmos y métricas
 cd src && python search.py && python benchmark.py && python visualize.py
 
 # Nivel 2: agente completo (Gemini, requiere GOOGLE_API_KEY)
@@ -103,7 +104,7 @@ Detalles del flujo en [`workflow/README.md`](workflow/README.md) y de la web en
 > La API en Render usa el plan free: **duerme tras ~15 min** sin tráfico (arranque en frío
 > ~50 s). Despiértala con `GET https://pickbot-api.onrender.com/` antes de una demo.
 
-## Resultados (Nivel 3)
+## Resultados de la planificación de rutas
 
 - **A\* vs BFS:** mismo costo óptimo, **~33 % menos nodos explorados** en promedio.
 - **Ruta optimizada vs naive:** **~27 % menos distancia** de recorrido.

@@ -8,23 +8,23 @@ rúbrica (dimensión "Justificación de decisiones" y la Q&A individual).
 
 ## 1. Visión general y coherencia entre niveles
 
-El requisito central de la propuesta es que los **tres niveles compartan el mismo caso de
-uso**. PickBot lo cumple así:
+El **mismo caso de uso** se entrega en dos niveles, con la planificación de rutas integrada en
+ambos:
 
-| Nivel | Implementación | Reutiliza del nivel anterior |
+| Nivel | Implementación | Reutiliza |
 |---|---|---|
 | 1 — N8n + Gemini | Agente visual: catálogo en Sheets + log de historial + web | — |
 | 2 — LangChain | Mismo agente RAG en código + Tools | misma base de conocimiento y rol |
-| 3 — A\* | Tool de planificación de ruta | se invoca desde el agente del Nivel 2 |
+| Función — A\* | Tool de planificación de ruta | se invoca desde el agente (N1 y N2) |
 
-**Decisión clave:** la técnica de SI1 (A\*) no es un anexo, sino una **herramienta del
-agente**. El LLM traduce el lenguaje natural ("arma un pedido con X, Y, Z") a una lista de
-SKUs y delega el cálculo de la ruta al algoritmo clásico. Esto evidencia la integración
-"ingeniería de software ↔ fundamentos teóricos" que pide el Nivel 3.
+**Decisión clave:** A\* no es un anexo, sino una **herramienta del agente**. El LLM traduce el
+lenguaje natural ("arma un pedido con X, Y, Z") a una lista de SKUs y delega el cálculo de la
+ruta al algoritmo clásico. Esto evidencia la integración "ingeniería de software ↔ fundamentos
+teóricos".
 
 ---
 
-## 2. Nivel 3 — Búsqueda informada A\* (el núcleo evaluado)
+## 2. Planificación de rutas — Búsqueda informada A\*
 
 ### 2.1 Modelado del espacio de estados (`warehouse.py`)
 - **Estado:** una celda transitable `(x, y)` de una cuadrícula 18×12 (6 pasillos, 24 productos).
@@ -93,8 +93,8 @@ Un pedido con varias paradas es un problema de **ruta (TSP)**, no un único cami
   de Sheets; aquí se usa RAG semántico, que es la técnica que distingue al Nivel 2.)
 - **Tools:**
   - `buscar_producto` → recuperación semántica del catálogo (consultas en lenguaje natural).
-  - `planificar_ruta` → invoca el A\* del Nivel 3. **Es Python puro: funciona sin LLM**, lo
-    que permite testear y demostrar el Nivel 3 aunque no haya clave de API.
+  - `planificar_ruta` → invoca el A\*. **Es Python puro: funciona sin LLM**, lo que permite
+    testear y demostrar la planificación de rutas aunque no haya clave de API.
 - **Agente:** `create_agent` (LangChain 1.x / LangGraph) con razonamiento **ReAct**
   (Reason+Act): el modelo decide qué herramienta usar.
 - **Réplica del Nivel 1 en código:** el helper `chat()` registra cada interacción en
@@ -109,7 +109,7 @@ Un pedido con varias paradas es un problema de **ruta (TSP)**, no un único cami
   traduce y valida (sin distinguir acentos ni mayúsculas), reportando lo no reconocido en vez
   de fallar en silencio.
 
-> **Diseño desacoplado:** la lógica del Nivel 3 vive en `search.py` (sin dependencias de
+> **Diseño desacoplado:** la lógica de rutas vive en `search.py` (sin dependencias de
 > LangChain) y se expone como Tool y como API HTTP (`api.py`). Esto permite probar cada capa
 > por separado y reutilizar el algoritmo desde N8n.
 
@@ -160,7 +160,7 @@ envía **únicamente cuando se planifica una ruta**, no en consultas de catálog
 - **Pedido vacío o todo-inválido:** `route_pedido()` devuelve un `RouteResult` vacío
   (`order=[]`, `total_cost=0`) en lugar de una "ruta fantasma" DEPOT→PACKING.
   Verificado en `tests/test_search.py`.
-- **Sin clave de API:** el Nivel 3 sigue siendo demostrable (Tool pura). El agente completo
+- **Sin clave de API:** la planificación de rutas sigue siendo demostrable (Tool pura). El agente completo
   requiere `GOOGLE_API_KEY` (Gemini).
 
 > Todas estas garantías están cubiertas por la suite `tests/` (pytest, 39 casos). Ejecuta

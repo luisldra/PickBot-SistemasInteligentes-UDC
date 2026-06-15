@@ -4,7 +4,7 @@ Esta carpeta contiene el flujo de **N8n** que implementa el Nivel 1 de PickBot: 
 conversacional de bodega construido de forma **visual (low-code)** que:
 
 1. responde consultas sobre el catálogo y las políticas de la bodega,
-2. delega el cálculo de rutas al algoritmo **A\*** del Nivel 3 (vía HTTP),
+2. delega el cálculo de rutas al algoritmo **A\*** (vía HTTP),
 3. **registra cada interacción en una hoja de Google Sheets** (historial/inventario), y
 4. expone un **webhook** que consume la página web estática (ver [`docs/`](../docs/README.md)).
 
@@ -25,7 +25,7 @@ Archivos:
    qué herramienta usar:
    - **Consultar_Catalogo** → lee la hoja `Catalogo` de Google Sheets para responder dónde
      está un producto, su pasillo, categoría, stock o peso.
-   - **Planificar_Ruta** → llama por HTTP al planificador **A\*** del Nivel 3 cuando el
+   - **Planificar_Ruta** → llama por HTTP al planificador **A\*** cuando el
      usuario pide la ruta de picking de varios productos.
    - Las **políticas** (horarios, frágiles, frío, capacidad, zona en mantenimiento) están en
      el *system message*, así que las responde directamente.
@@ -90,7 +90,7 @@ respuesta, y para poder mostrar una interfaz propia.
 | **AI Agent** | `agent` | Orquesta LLM y herramientas |
 | **Google Gemini Chat Model** | `lmChatGoogleGemini` | Modelo de lenguaje (Gemini, `temp 0`) |
 | **Consultar Catalogo (Sheets Tool)** | `googleSheetsTool` | Lee la hoja `Catalogo` como herramienta |
-| **HTTP Request** | `httpRequestTool` | `POST` al A\* del Nivel 3 (API en Render) |
+| **HTTP Request** | `httpRequestTool` | `POST` al A\* (API en Render) |
 | **Registrar Historial (Sheets)** | `googleSheets` (append) | Agrega una fila a la hoja `Historial` |
 | **Respond to Webhook** | `respondToWebhook` | Devuelve `{respuesta}` a la web |
 | **Check Route Planned** | `filter` | Deja pasar solo si la respuesta es una ruta de picking |
@@ -152,7 +152,7 @@ Tras configurarlo, **activa** el workflow. La URL del webhook aparece en el nodo
 
 ---
 
-## 5. Integración con el Nivel 3 (planificador A\*)
+## 5. Integración con el planificador de ruta (A\*)
 
 La herramienta **HTTP Request** hace un `POST` a
 `https://pickbot-api.onrender.com/planificar_ruta` con `{"productos": "..."}`. Ese endpoint lo
